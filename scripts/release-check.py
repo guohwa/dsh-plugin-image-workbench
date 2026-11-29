@@ -280,6 +280,23 @@ def main() -> int:
         ok("后端能从插件包兜底读版本（运行时无 package.json）",
            seen == version and not (runtime / "package.json").exists(), f"backend={seen}")
 
+        # 6. 用户实际卡住的 unknown 残留：运行时残留旧号或压根没版本号，
+        #    装上新版包后必须能读到新版本，否则「检查更新」直接判已是最新、
+        #    用户永远升不上去（1.1.132 及更早的真实故障）。
+        cases = [
+            ("无版本号残留", None, version),
+            ("残留旧版本 1.1.131", "1.1.131", version),
+            ("运行时更新 1.1.140", "1.1.140", "1.1.140"),
+        ]
+        for label, run_ver, expected in cases:
+            (runtime / "package.json").unlink(missing_ok=True)
+            if run_ver:
+                (runtime / "package.json").write_text(
+                    json.dumps({"version": run_ver}), encoding="utf-8")
+            got = str(plugin_version(runtime_dir=runtime / "server", package_dirs=[pkgdir]))
+            ok(f"unknown/残留版本场景：{label}", got == expected,
+               f"读到 {got}，期望 {expected}")
+
     probe.unlink(missing_ok=True)
     passed = sum(1 for p, _, _ in results if p)
     print(f"\n结果：{passed} 通过 / {len(results) - passed} 失败")
