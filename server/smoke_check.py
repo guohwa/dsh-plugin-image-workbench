@@ -1757,6 +1757,30 @@ ok('运行时脚本缺失时后端从插件包自愈拷回，不再只认一个�
    and 'js = _hotv_js()' in _src_app
    and _src_app.count('_HOTV_JS.as_posix()') == 0,
    '新电脑从旧版升上来，运行时副本可能没有 trends/；后端要能从包本体补回')
+
+# 主体包瘦身：uv.exe 30 MB（压缩后 14 MB）不是主体的一部分，按需下载/复用即可。
+_pkg_files_now = _pkg_json.get('files') or []
+ok('发布包排除 30 MB 的 uv.exe，主体保持轻量',
+   '!vendor/chatgpt2api/runtime/uv.exe' in _pkg_files_now
+   and not any('uv.exe' in str(p) and not str(p).startswith('!') for p in _pkg_files_now),
+   '主体包只放代码；运行时能力由系统 Python/pip 或按需下载提供')
+ok('host.js 有 uv 按需下载动作与 SHA256 校验，不依赖别的插件',
+   'install-runtime' in _host_src and 'createHash' in _host_src
+   and 'sha256' in _host_src and 'downloadUv' in _host_src
+   and "join(RUNTIME_DIR, 'runtime', exe)" in _host_src
+   and 'needDownload' in _host_src)
+ok('没有 uv 时走系统 Python + pip，工作台不靠号池插件启动',
+   'initVenvWithPip' in _host_src and "'-m', 'venv'" in _host_src
+   and "'pip', 'install'" in _host_src)
+_src_pool_service = (pathlib.Path(app.__file__).resolve().parent / 'pool_service.py').read_text(encoding='utf-8')
+ok('内置号池只是可选复用别处的 uv，缺了不影响主体启动',
+   'def _shared_uv_candidates' in _src_pool_service
+   and '_shared_uv_candidates()' in _src_pool_service
+   and '"image-workbench" / "runtime"' in _src_pool_service)
+_client_src = (pathlib.Path(app.__file__).resolve().parent.parent / 'client.js').read_text(encoding='utf-8')
+ok('前端在缺运行时时给下载卡片，不渲染成故障红框',
+   'iw-runtime' in _client_src and 'install-runtime' in _client_src
+   and 'needRuntime' in _client_src)
 ok('host.js 在版本守卫跳过同步与常规同步两处都补齐热榜脚本',
    'function ensureTrends(bundled, dst)' in _host_src
    and _host_src.count('ensureTrends(bundled, dst)') >= 2
@@ -2711,6 +2735,38 @@ ok('编辑档案输入框回显掩码（不是真值、不是空占位符）',
    and "mask:isCreate?'':(d.api_key_masked||'')" in _html
    and 'data-mask="1" data-maskval=' in _src_html,
    '以前输入框是空的只写 sk-... 占位，既不专业也看不出粘的是哪把钥匙；现在直接露头尾掩码')
+
+# ---- 启动过渡态友好提示（升级后拉起时的乱码 + code=0 误报）----
+_src_client = (pathlib.Path(app.__file__).resolve().parent.parent / 'client.js').read_text(encoding='utf-8')
+ok('Python 后端日志强制 UTF-8 写入，Windows 不再产出 GBK 中文',
+   "PYTHONIOENCODING: 'utf-8'" in _host_src and "PYTHONUTF8: '1'" in _host_src,
+   '简体中文 Windows 上 Python 默认按 GBK 写 stderr，utf8 读就是满屏菱形问号')
+ok('日志尾部按字节解码，UTF-8 出现替换符时回退 GBK 重解',
+   'function decodeLogBytes(buf)' in _host_src
+   and "new TextDecoder('utf-8')" in _host_src
+   and "new TextDecoder('gbk')" in _host_src
+   and 'decodeLogBytes(readFileSync(file))' in _host_src
+   and "replace(/\\x1b\\[[0-9;]*[A-Za-z]/g" in _host_src,
+   '历史日志是 GBK 写的，光改写入端救不了旧文件；读的时候双解码 + 抹控制字符')
+ok('code=0 正常退出不当错误，只有非 0 退出与 spawn 异常才记故障',
+   "child.once('exit', code => forget(code === 0 ? '' : '工作台进程退出 code=' + code))" in _host_src
+   and "child.once('error', error => forget('工作台启动失败：' + error.message))" in _host_src,
+   '升级重启必然产生 code=0，写进 lastError 就会被前端渲染成红色故障框')
+ok('status 上报 starting 过渡态，供面板区分「正在启动」与「挂了」',
+   'starting: Boolean(state.serverChild) && !running && !state.lastServerStart' in _host_src
+   and 'status.starting' in _src_client,
+   '进程拉起但端口还没通的几秒空窗，需要一个明确信号让前端给友好提示')
+ok('面板过渡态用蓝色提示 + 转圈，真故障才红框且日志默认折叠',
+   'iw-booting' in _src_client and 'iw-spin' in _src_client
+   and "booting ? '工作台正在启动' : '工作台暂时没连上'" in _src_client
+   and "const booting = Boolean(status && !status.running && !failure)" in _src_client
+   and "h('details', { className: 'iw-log' }" in _src_client
+   and "'展开启动日志（排障用）'" in _src_client,
+   '以前一张口就是「后端未运行」+ 红框 + 摊开的乱码日志，用户以为程序挂了')
+ok('点「立即启动并重试」后不再立刻弹红色「后端仍未就绪」',
+   "if (!data.running && action === 'start') setError('')" in _src_client
+   and '后端仍未就绪，可查看日志' not in _src_client,
+   '启动本来就要一两分钟，点一下就报错是误导')
 
 client.close()
 print(f'\n结果：{passed} 通过 / {failed} 失败')

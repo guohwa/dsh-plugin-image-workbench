@@ -1,24 +1,24 @@
 {
 "files": {
 "client.js": {
-"sha1": "c0f66182b970cb4b88ddbf43913c8eec4c0e4fb8",
-"size": 15436
+"sha1": "5c252889758ecf9737e9d1ea95accc22ec695df0",
+"size": 19521
 },
 "cordis.patch.yml": {
 "sha1": "880756acbe315f988ed1037a71f45ec84067d995",
 "size": 638
 },
 "host.js": {
-"sha1": "bf41c86c3ec055d3833dc8159f212e2348faae1e",
-"size": 34468
+"sha1": "e8d49e6bcb4b4d57d6a1673f24868aab9212a041",
+"size": 44271
 },
 "install.mjs": {
 "sha1": "2605c34c6baaa18bd039d94d3b4f1905f0c4ceae",
 "size": 15516
 },
 "package.json": {
-"sha1": "506535eddff6c16ae6c7d471ee0d3bcde23d06da",
-"size": 1695
+"sha1": "2c5bc35ce5e8b192c8201f6a732b7997b48512f7",
+"size": 1781
 },
 "scripts/fetch-style-images.mjs": {
 "sha1": "f92e839f08a95cc0f6023c172841ee71f88415d8",
@@ -61,8 +61,8 @@
 "size": 4986
 },
 "server/changelog.json": {
-"sha1": "fd187e849459598375ec6fedd20ed95a49903deb",
-"size": 63835
+"sha1": "74429cb8a3f5b006de4b8ed8ed4c10885362c3bf",
+"size": 64602
 },
 "server/composer.py": {
 "sha1": "9341f1b5228cd5602eff4d92ed98f76ecd8f407f",
@@ -97,8 +97,8 @@
 "size": 44144
 },
 "server/pool_service.py": {
-"sha1": "5390450dc833b489cda6b60576ccbc81dd94ba5c",
-"size": 47153
+"sha1": "6c16ed13a8b6b4b0e169b8862b3c813f1deb3ed4",
+"size": 47853
 },
 "server/recommend.py": {
 "sha1": "138efa2f7daa2e303f74fb437f5fbc0ac09ea948",
@@ -109,8 +109,8 @@
 "size": 61
 },
 "server/smoke_check.py": {
-"sha1": "623659291636944bc7158fb6273fb933a4296221",
-"size": 176709
+"sha1": "72f094473385151c700ebf79ee4a5fd21f102790",
+"size": 180755
 },
 "server/static/access.html": {
 "sha1": "277bcca42bb5ba255547ff2572c9777a8ea930f2",
@@ -137,5 +137,5 @@
 "size": 4709
 }
 },
-"version": "1.1.130"
+"version": "1.1.131"
 }

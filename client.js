@@ -34,6 +34,21 @@ window.__ModuleLoader__.load({
 .iw-error{margin:8px 18px 0;padding:9px 12px;border-radius:7px;background:#fff3ef;border:1px solid #f3cfc4;color:#a13c28;font-size:12px;flex:none}
 .iw-empty .iw-why{margin:0;max-width:560px;padding:9px 12px;border-radius:7px;background:#fff3ef;
   border:1px solid #f3cfc4;color:#a13c28;font-size:12.5px;line-height:1.7;text-align:left}
+/* 启动/重启过渡态：用中性蓝框，别用红色把它说成故障 */
+.iw-empty .iw-booting{margin:0;max-width:560px;padding:10px 14px;border-radius:7px;background:#eef4ff;
+  border:1px solid #cddffb;color:#1b4d8f;font-size:13px;line-height:1.8;text-align:left}
+.iw-empty .iw-booting .iw-spin{display:inline-block;width:12px;height:12px;margin-right:7px;vertical-align:-2px;
+  border:2px solid #bcd4f7;border-top-color:#1b6ed9;border-radius:50%;animation:iw-spin .9s linear infinite}
+@keyframes iw-spin{to{transform:rotate(360deg)}}
+/* 运行时按需下载：主体已装好，只把缺少的运行时单独列出来，别让面板像报错 */
+.iw-empty .iw-runtime{margin:4px 0 0;max-width:560px;padding:14px 16px;border-radius:9px;
+  background:#f4f8ff;border:1px solid #cddffb;color:#1b4d8f;font-size:13px;line-height:1.75;text-align:left}
+.iw-empty .iw-runtime b{display:block;font-size:14px;color:#123e78;margin-bottom:3px}
+.iw-empty .iw-runtime p{margin:0 0 10px;max-width:none;font-size:12.5px;color:#3c6191}
+.iw-empty .iw-runtime .iw-bar2{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.iw-empty .iw-runtime .iw-err2{margin-top:8px;color:#a13c28;font-size:12px;word-break:break-all}
+.iw-empty details.iw-log{margin:8px 0 0;max-width:560px;text-align:left;font-size:12px}
+.iw-empty details.iw-log summary{cursor:pointer;color:#4a6a8f;user-select:none;line-height:1.7}
 .iw-empty .iw-why .iw-tail{margin:6px 0 0;padding:8px;max-height:150px;overflow:auto;background:#fff;
   border:1px solid #f0d8d1;border-radius:5px;color:#6b3a30;font-size:11.5px;line-height:1.55;
   white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Consolas,monospace}
@@ -69,7 +84,9 @@ window.__ModuleLoader__.load({
           const data = await response.json();
           setStatus(data);
           if (data.running && action === 'start') setNonce(n => n + 1);
-          if (!data.running && action === 'start') setError('后端仍未就绪，可查看日志：' + (data.log || '~/.dsh/image-workbench/backend.log'));
+          // 点了「启动」但后端还没通：多半是还在初始化，不算错误，别弹红色报错吓人。
+          // 真正启动失败会有 lastError，由下面的过渡态/故障态分支显示。
+          if (!data.running && action === 'start') setError('');
 
           // 每个动作都要能看见结果：以前点了像没反应，就是因为什么都不回显
           // 文案压短，完整信息放 hint（渲染成 title），否则窄一点就把按钮挤到第二行
@@ -149,6 +166,18 @@ window.__ModuleLoader__.load({
       }, [status]);
 
       const running = Boolean(status?.running);
+      // 主体已装好但缺运行时：单独给下载卡片，不当成插件故障
+      const needRuntime = Boolean(status?.runtime?.needDownload);
+      // 过渡态判定：只有明确的错误文案才算故障。code=0 的正常退出、正在拉起、
+      // 首次初始化环境都归为「启动中」，给友好提示而不是红色故障框。
+      const failure = status && !status.running
+        ? (status.lastError || (status.venv?.error ? (status.venv.message || status.venv.error) : ''))
+        : '';
+      // 只要没有明确故障，后端没在跑就一律算「启动中/准备中」（含进程刚退出的空窗期），
+      // 这样升级重启的每几秒空窗不会再闪一个吓人的故障页。
+      // status.starting 是后端精确报的「进程已拉起、端口还没通」，用它决定转圈文案。
+      const booting = Boolean(status && !status.running && !failure);
+      const reallyStarting = Boolean(status?.starting);
       const appUrl = status?.url || 'http://127.0.0.1:8092/';
       const guard = status?.watchdog;
       const guardText = !status ? '检查中'
@@ -169,10 +198,10 @@ window.__ModuleLoader__.load({
         h('header', { className: 'iw-bar' },
           h('div', { className: 'iw-title' },
             'Bluxe手绘工坊 · 生图工作台',
-            h('small', null, '号池运行时随插件自带 · 可独立运行'),
+            h('small', null, '主体轻量安装 · 运行环境按需准备'),
             h('span', { className: 'iw-chip ' + guardClass, title: '后端端口掉线时由 DSH 宿主自动拉起；修改插件后需重启 DSH 才会加载新代码' },
               h('span', { className: 'iw-dot' }), guardText),
-            h('span', { className: 'iw-chip ' + poolClass, title: '号池服务端代码与 uv 随插件自带，全新机器首次启动自动初始化虚拟环境；由工作台后端自己启动与守护，不需要任何第三方号池插件' },
+            h('span', { className: 'iw-chip ' + poolClass, title: '内置号池随插件自带；第三方号池可直接在设置里填接口。没有内置号池运行时不影响工作台启动' },
               h('span', { className: 'iw-dot' }), poolText)),
           // 提示放在标题右侧、按钮左侧这条空档里，不额外占一行高度
           notice && h('div', { className: 'iw-note' + (notice.ok ? '' : ' bad'), role: 'status', title: notice.hint || notice.text }, notice.text),
@@ -193,24 +222,45 @@ window.__ModuleLoader__.load({
               allow: 'clipboard-read; clipboard-write; fullscreen',
             })
           : h('div', { className: 'iw-empty' },
-              h('h2', null, status ? '工作台后端未运行' : '正在连接工作台'),
+              h('h2', null, !status ? '正在连接工作台' : booting ? '工作台正在启动' : '工作台暂时没连上'),
               h('p', null,
-                '插件会自动拉起本机 image-local 工作台（uvicorn，端口 ',
-                h('code', null, String(status?.port || 8092)),
-                '）。若这里一直是空白，请确认 DSH 已重启加载插件，或点「用系统浏览器打开」直接访问。'),
-              status?.serverDir && h('p', null, '后端目录：', h('code', null, status.serverDir)),
-              // 初始化中 / 失败原因：以前这里只说「未运行」，用户完全看不出卡在哪一步
-              !status ? null
-                : (status.venv?.message || status.lastError)
-                  ? h('div', { className: 'iw-why' },
-                      h('div', null, '原因：' + (status.venv?.message || status.lastError)),
-                      status.backendTail
-                        ? h('pre', { className: 'iw-tail' }, status.backendTail)
-                        : null)
-                  : (status.venv?.tried && !status.venv?.ready)
-                    ? h('p', null, '正在初始化运行环境（首次启动约 1 分钟），装好后这里会自动刷新。')
-                    : null,
-              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+                booting
+                  ? '工作台正在本机启动，第一次或刚升级完需要初始化，一般一两分钟。页面会自动刷新，不用手动操作。'
+                  : '插件会拉起本机工作台（uvicorn，端口 ' + String(status?.port || 8092) + '）。可点「立即启动并重试」，或用系统浏览器直接访问。'),
+              status?.serverDir && !booting && h('p', null, '后端目录：', h('code', null, status.serverDir)),
+              // 缺运行时优先展示下载卡片；真错误才用红框；启动/重启过渡态一律中性蓝框
+              needRuntime
+                ? h('div', { className: 'iw-runtime' },
+                    h('b', null, '首次使用需下载运行环境'),
+                    h('p', null, '工作台主体已经装好。运行环境约 12 MB，只下载一次；装好后会自动继续初始化，不用再管。'),
+                    h('div', { className: 'iw-bar2' },
+                      Button(busy === 'install-runtime'
+                        ? '下载中 ' + (status?.runtime?.progress || 0) + '%'
+                        : status?.runtime?.downloading ? '下载中…' : '下载并安装',
+                        () => call('install-runtime'),
+                        { primary: true, disabled: !!busy || Boolean(status?.runtime?.downloading) }),
+                      h('span', null, '已有 Python 3.10+ 的机器不需要下载，会自动用系统环境。')),
+                    status?.runtime?.error
+                      ? h('div', { className: 'iw-err2' }, '上次下载失败：' + status.runtime.error)
+                      : null)
+                : failure
+                ? h('div', { className: 'iw-why' },
+                    h('div', null, '原因：' + failure),
+                    status?.backendTail
+                      ? h('details', { className: 'iw-log' },
+                          h('summary', null, '展开启动日志（排障用）'),
+                          h('pre', { className: 'iw-tail' }, status.backendTail))
+                      : null)
+                : booting
+                  ? h('div', { className: 'iw-booting' },
+                      h('span', { className: 'iw-spin' }),
+                      status.venv?.tried && !status.venv?.ready
+                        ? '正在初始化运行环境（首次启动约 1 分钟），装好后这里会自动刷新。'
+                        : reallyStarting
+                          ? '正在拉起工作台服务，稍等片刻即可自动进入。'
+                          : '工作台准备就绪中，马上就好。')
+                  : null,
+              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' } },
                 Button(busy ? '正在处理' : '立即启动并重试', () => call('start'), { primary: true, disabled: !!busy }),
                 Button('复制诊断信息', copyDiag),
                 status?.venv?.log && h('span', {

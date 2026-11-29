@@ -175,6 +175,23 @@ def ensure_admin_key(home: Path) -> str:
         return ""
 
 
+def _shared_uv_candidates() -> list[Path]:
+    """本机别处已经下好的 uv，只是加速项；找不到也不会影响工作台主体。"""
+    homes = []
+    env_home = (os.environ.get("DSH_HOME") or "").strip()
+    if env_home:
+        homes.append(Path(env_home))
+    homes.append(Path.home() / ".dsh")
+    name = "uv.exe" if os.name == "nt" else "uv"
+    out = []
+    for h in homes:
+        for d in ("chatgpt2api-native", "chatgpt2api", "chatgpt2api-image",
+                  "chatgpt2api-workbench"):
+            out.append(h / d / "runtime" / name)
+        out.append(h / "image-workbench" / "runtime" / name)
+    return out
+
+
 def runtime(home: Path) -> dict:
     """号池运行时：uv + source/main.py + source/.venv。"""
     home = Path(home)
@@ -184,6 +201,7 @@ def runtime(home: Path) -> dict:
               home / "runtime" / "uv.exe", home / "runtime" / "uv",
               (vend / "runtime" / "uv.exe") if vend else "",
               (vend / "runtime" / "uv") if vend else "",
+              *_shared_uv_candidates(),
               shutil.which("uv") or ""):
         if c and Path(c).is_file():
             uv = str(c)

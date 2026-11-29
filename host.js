@@ -10,7 +10,8 @@
  * 只探端口、只重启自己拉起的进程，绝不重载 client 的 iframe。
  */
 import { existsSync, appendFileSync, mkdirSync, openSync, readdirSync, readFileSync,
-         copyFileSync, statSync } from 'node:fs';
+         copyFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import net from 'node:net';
@@ -348,11 +349,30 @@ export function apply(ctx, config = {}) {
     return openSync(join(RUNTIME_DIR, name), 'a');
   }
 
+  /**
+   * 按字节解码日志。Windows 上 Python 子进程默认用系统 ANSI 码页（简体中文即 GBK）
+   * 写 stderr，直接 readFileSync(file,'utf8') 会把中文解成一片菱形问号，用户以为程序挂了。
+   * 先按 UTF-8 解；出现替换符 U+FFFD 就用 GBK 重解（Node 内置 iconv-lite 的 TextDecoder 支持）。
+   */
+  function decodeLogBytes(buf) {
+    let utf8 = '';
+    try { utf8 = new TextDecoder('utf-8').decode(buf); } catch { utf8 = buf.toString('utf8'); }
+    if (utf8.indexOf('\ufffd') < 0) return utf8;
+    try {
+      const gbk = new TextDecoder('gbk').decode(buf);
+      // GBK 解出来更干净（替换符更少）才用它，避免把本来就含 U+FFFD 的文本改坏
+      if ((gbk.match(/\ufffd/g) || []).length < (utf8.match(/\ufffd/g) || []).length) return gbk;
+    } catch { /* 运行时不支持 gbk 解码，退回 utf8 */ }
+    return utf8;
+  }
+
   /** 读日志末尾若干字符，排障时直接看，不用去翻文件。读不到就返回空串。 */
   function tailOf(file, limit = 800) {
     try {
-      const text = readFileSync(file, 'utf8');
-      const rows = text.trimEnd().split('\n');
+      const text = decodeLogBytes(readFileSync(file));
+      // 抹掉控制字符（终端进度条、ANSI 转义），免得在面板里显示成方块
+      const clean = text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
+      const rows = clean.trimEnd().split('\n');
       // 同一行反复出现（后端每次退出都写一条）时只留一条，否则日志等于噪音
       const out = [];
       for (const r of rows) if (out[out.length - 1] !== r) out.push(r);
@@ -360,14 +380,100 @@ export function apply(ctx, config = {}) {
     } catch { return ''; }
   }
 
-  /** 整包拷到新机器时，server/ 里没有 .venv，用插件自带的 uv 现建一个。 */
+  /**
+   * 找一个可以直接用的 uv（只是加速项，不是启动前提）。
+   *
+   * 主体包只有 1 MB，不再塞 30 MB 的 uv.exe。有系统 Python 时走 pip，完全不需要
+   * uv；这里找到的 uv（独立号池插件下过的、或用户点卡片下到自己运行时的）只是
+   * 让建环境更快。谁都没有时前端会给「下载并安装运行环境」按钮，绝不会卡死。
+   */
   function bundledUv() {
-    return firstFile([
-      process.env.DSH_IMAGE_UV,
-      join(PLUGIN_DIR, 'vendor', 'chatgpt2api', 'runtime', 'uv.exe'),
-      join(PLUGIN_DIR, 'vendor', 'chatgpt2api', 'runtime', 'uv'),
-    ]);
+    const exe = process.platform === 'win32' ? 'uv.exe' : 'uv';
+    const homes = [];
+    if (DSH_HOME) homes.push(DSH_HOME);
+    homes.push(join(homedir(), '.dsh'));
+    const list = [process.env.DSH_IMAGE_UV];
+    for (const home of homes) {
+      for (const dir of ['chatgpt2api-native', 'chatgpt2api', 'chatgpt2api-image',
+                         'chatgpt2api-workbench']) {
+        list.push(join(home, dir, 'runtime', exe));
+      }
+      list.push(join(home, PLUGIN_NAME, 'runtime', exe));   // 将来按需下载的落点
+    }
+    // 用户点卡片下载到自己运行时的 uv；老安装包里 bundled 的 uv 也继续可用
+    list.push(join(RUNTIME_DIR, 'runtime', exe));
+    list.push(join(RUNTIME_DIR, 'vendor', 'chatgpt2api', 'runtime', exe));
+    list.push(join(PLUGIN_DIR, 'vendor', 'chatgpt2api', 'runtime', exe));
+    list.push(join(PLUGIN_DIR, 'vendor', 'chatgpt2api', 'runtime', 'uv'));
+    return firstFile(list);
   }
+  /* 用户主动点「下载并安装运行环境」时才联网取 uv。固定版本 + SHA256 校验，
+     不信任第三方镜像改写过的包；zip/tar.gz 用系统自带 tar / PowerShell 解压。 */
+  const UV_VERSION = '0.9.13';
+  const UV_ASSETS = {
+    'win32-x64': ['uv-x86_64-pc-windows-msvc.zip', 'cdfb04512c9184939f16eea02644a7133b4e41233ead69122d49847d29a45538'],
+    'win32-arm64': ['uv-aarch64-pc-windows-msvc.zip', '761e29d5a67ca61f1d19c20ce935a9fd1f0011efb0e00f1efb20b0801e06b3c4'],
+    'darwin-x64': ['uv-x86_64-apple-darwin.tar.gz', '571cb1623681c439af892335c729c272266e836a9ebcb627f34f8012c6459d9d'],
+    'darwin-arm64': ['uv-aarch64-apple-darwin.tar.gz', '9c594dce1c237e11680be2b6d1331448eeb6f8a1453fb851a66a40291bb624de'],
+    'linux-x64': ['uv-x86_64-unknown-linux-gnu.tar.gz', 'c45a44144bf23a2182e143227b4ad0bbe41a2bb7161a637c02e968906af53fd1'],
+    'linux-arm64': ['uv-aarch64-unknown-linux-gnu.tar.gz', 'c221d04810f873a7aa8bae9aa6ed721e600e56534980df1363952386a4fcdcc5'],
+  };
+  const uvState = { downloading: false, progress: 0, error: '' };
+  let uvTask = null;
+
+  async function installUv() {
+    if (uvTask) return uvTask;
+    uvTask = downloadUv().finally(() => { uvTask = null; });
+    return uvTask;
+  }
+
+  async function downloadUv() {
+    const existing = bundledUv();
+    if (existing) return { ok: true, uv: existing, message: '运行时已就绪' };
+    const key = `${process.platform}-${process.arch}`;
+    const asset = UV_ASSETS[key];
+    if (!asset) return { ok: false, message: `当前系统 ${key} 不支持自动下载 uv，请安装 Python 3.10+` };
+    const [filename, sha256] = asset;
+    const dir = join(RUNTIME_DIR, 'runtime');
+    const dest = join(dir, process.platform === 'win32' ? 'uv.exe' : 'uv');
+    mkdirSync(dir, { recursive: true });
+    const tmp = join(dir, 'download-' + Date.now() + '-' + filename);
+    uvState.downloading = true; uvState.progress = 0; uvState.error = '';
+    try {
+      const url = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${filename}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(300000) });
+      if (!res.ok) throw new Error(`下载失败（HTTP ${res.status}）`);
+      const total = Number(res.headers.get('content-length') || 0);
+      const chunks = [];
+      let got = 0;
+      for await (const chunk of res.body) {
+        chunks.push(Buffer.from(chunk));
+        got += chunk.length;
+        if (total) uvState.progress = Math.min(99, Math.round(got * 100 / total));
+      }
+      const buf = Buffer.concat(chunks);
+      if (createHash('sha256').update(buf).digest('hex') !== sha256)
+        throw new Error('下载校验失败：文件指纹与官方发布不一致');
+      writeFileSync(tmp, buf);
+      const r = filename.endsWith('.zip')
+        ? await runCmd('powershell', ['-NoProfile', '-Command',
+            `Expand-Archive -LiteralPath ${JSON.stringify(tmp)} -DestinationPath ${JSON.stringify(dir)} -Force`], dir, 120000)
+        : await runCmd('tar', ['-xzf', tmp, '-C', dir], dir, 120000);
+      if (!r.ok) throw new Error('解压失败：' + (r.tail || '').slice(-180));
+      const found = firstFile([dest, join(dir, 'uv'), join(dir, 'uv.exe')]);
+      if (!found) throw new Error('解压后没找到 uv 可执行文件');
+      if (found !== dest) copyFileSync(found, dest);
+      uvState.progress = 100;
+      return { ok: true, uv: dest, message: '运行环境已下载' };
+    } catch (e) {
+      uvState.error = (e && e.message || String(e)).slice(0, 300);
+      return { ok: false, message: uvState.error };
+    } finally {
+      uvState.downloading = false;
+      try { rmSync(tmp, { force: true }); } catch { /* 临时文件删不掉无所谓 */ }
+    }
+  }
+
   function venvPython(dir) {
     return firstFile([
       join(dir, '.venv', 'Scripts', 'python.exe'),
@@ -434,6 +540,37 @@ export function apply(ctx, config = {}) {
       child.once('exit', code => { clearTimeout(timer);
         done({ ok: code === 0, tail: code === 0 ? '' : tail.slice(-600) }); });
     });
+  }
+
+  /**
+   * 没有 uv 时用系统 Python + pip 建后端环境。
+   * 这条是主路径：主体包不带 uv，绝大多数机器只要有 Python 3.10+ 就能直接跑，
+   * 不需要额外下载任何东西。镜像站一律直连（经代理访问清华会 403）。
+   */
+  async function initVenvWithPip(sys, req, logLine) {
+    const dir = join(state.serverDir, '.venv');
+    let py = venvPython(state.serverDir);
+    if (!py || !await venvUsable(py, state.serverDir)) {
+      const args = [...(sys.prefix || []), '-m', 'venv', dir];
+      if (existsSync(dir)) args.push('--clear');
+      logLine('用系统 Python 建环境：' + sys.exe + ' ' + args.slice(0, 3).join(' '));
+      const r = await runCmd(sys.exe, args, state.serverDir, 180000);
+      if (!r.ok) return { ok: false, message: '创建 Python 环境失败：' + (r.tail || '').slice(-300) };
+      py = venvPython(state.serverDir);
+    }
+    if (!py) return { ok: false, message: '环境目录建好了但里面没有 python' };
+    state.python = py;
+    let last = '';
+    for (const cand of indexCandidates('')) {
+      const env = envForIndex({ ...process.env }, cand, '');
+      logLine('pip 安装后端依赖：' + cand.label + '（直连）');
+      const r = await runCmd(py, ['-m', 'pip', 'install', '-r', req, '--index-url', cand.url],
+                             state.serverDir, 300000, env);
+      if (r.ok && await venvUsable(py, state.serverDir)) return { ok: true };
+      last = r.ok ? '装完仍无法 import fastapi/uvicorn' : (r.tail || '').slice(-400);
+      logLine('  ' + cand.label + ' 失败：' + last.replace(/\s+/g, ' ').slice(-200));
+    }
+    return { ok: false, message: '安装后端依赖失败：' + last.slice(-240) };
   }
 
   /** 本机常见代理端口：uv 要出网下 Python 运行时，国内不开代理基本下不动。 */
@@ -535,13 +672,30 @@ export function apply(ctx, config = {}) {
       venvState.message = msg;
       venvState.nextRetryAt = Date.now() + 60000;
     };
-    if (!uv || !existsSync(req)) { fail('插件里缺 uv 或 server/requirements.txt，无法自动初始化环境'); return; }
+    if (!existsSync(req)) { fail('插件里缺 server/requirements.txt，无法初始化环境'); return; }
 
     const venvLog = join(RUNTIME_DIR, 'venv.log');
     mkdirSync(RUNTIME_DIR, { recursive: true });
     const logLine = s => { try { appendFileSync(venvLog, s + '\n'); } catch { /* 日志而已 */ } };
 
     const sys = await findSystemPython();
+    if (!uv && sys) {
+      // 没有 uv 但有 Python：主路径，pip 直连国内镜像，不需要下载 12 MB 的 uv
+      const pip = await initVenvWithPip(sys, req, logLine);
+      if (pip.ok) {
+        venvState.ok = true; venvState.message = ''; venvState.error = '';
+        return;
+      }
+      venvState.error = pip.message;
+      fail(pip.message);
+      return;
+    }
+    if (!uv) {
+      // 两条路都没有：明确告诉用户点卡片下载，而不是把「缺 uv」当成插件坏了
+      fail('本机没找到 Python 3.10+，也没有可复用的 uv 运行时。'
+         + '点下面的「下载并安装运行环境」即可（约 12 MB），或先安装 Python 3.10+。');
+      return;
+    }
     const proxy = await egressProxy();
     const uvEnv = { ...process.env };
     uvEnv.UV_HTTP_TIMEOUT = uvEnv.UV_HTTP_TIMEOUT || '120';
@@ -632,7 +786,10 @@ export function apply(ctx, config = {}) {
         '--port', String(state.port), '--log-level', 'warning',
       ], {
         cwd: state.serverDir, windowsHide: true, stdio: ['ignore', fd, fd],
-        env: { ...process.env, DSH_IMAGE_POOL_PORT: String(poolPort), DSH_IMAGE_PLUGIN_DIR: PLUGIN_DIR,
+        // 强制 Python 用 UTF-8 写日志：Windows 默认按 GBK 写 stderr，
+        // 后端用 utf8 读就成了满屏菱形问号，用户以为程序挂了。
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1',
+               DSH_IMAGE_POOL_PORT: String(poolPort), DSH_IMAGE_PLUGIN_DIR: PLUGIN_DIR,
                DSH_IMAGE_NODE: process.execPath },
       });
       state.serverChild = child;
@@ -640,7 +797,9 @@ export function apply(ctx, config = {}) {
         if (state.serverChild !== child) return;
         state.lastServerStart = message; state.serverChild = null;
       };
-      child.once('exit', code => forget('工作台进程退出 code=' + code));
+      // code=0 是正常退出（升级重启、手动停止都会产生），不是故障，别写进 lastError
+      // 让面板误判成「后端挂了」；只有非 0 退出和 spawn 异常才算真错误。
+      child.once('exit', code => forget(code === 0 ? '' : '工作台进程退出 code=' + code));
       child.once('error', error => forget('工作台启动失败：' + error.message));
     } catch (error) {
       return { running: false, started: false, reason: '工作台启动失败：' + error.message };
@@ -700,6 +859,11 @@ export function apply(ctx, config = {}) {
         try { action = String((await request.json()).action || 'status'); } catch { /* 空 body */ }
       }
       if (action === 'start') await ensureServer(true);
+      else if (action === 'install-runtime') {
+        const r = await installUv();
+        note('install-runtime', { ok: r.ok, error: r.message || '' });
+        if (r.ok) { venvState.tried = false; venvState.nextRetryAt = 0; }
+      }
       else if (action === 'samples') void ensureSamples();
       else if (action === 'style-sync') void styleSync.triggerNow();
       else if (action === 'open') {
@@ -728,6 +892,18 @@ export function apply(ctx, config = {}) {
         serverDir: state.serverDir,
         python: state.python,
         ownedProcess: Boolean(state.serverChild),
+        // 后端进程已拉起但端口还没通 = 正在启动/重启的过渡态，不是故障。
+        // 前端据此显示友好提示，别把这段空窗渲染成红色错误框。
+        starting: Boolean(state.serverChild) && !running && !state.lastServerStart,
+        // 运行环境：主体包不带 uv，这里说明当前用的是现成的还是需要用户下载
+        runtime: {
+          uv: bundledUv() || '',
+          needDownload: !bundledUv() && !venvState.ok,
+          downloading: uvState.downloading,
+          progress: uvState.progress,
+          error: uvState.error,
+          dir: join(RUNTIME_DIR, 'runtime'),
+        },
         venv: {
           ready: venvState.ok,
           tried: venvState.tried,
