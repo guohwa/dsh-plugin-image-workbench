@@ -28,6 +28,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { fetchStyleImages as fetchSamples } from './scripts/fetch-style-images.mjs';
+import { relaxAll } from './scripts/relax-release-age.mjs';
 
 const NAME = 'dsh-plugin-image-workbench';
 const LEGACY = 'dsh-plugin-image-pool';
@@ -301,6 +302,9 @@ async function install() {
   ensureLink();          // 先建联接：失败则 profile 原样，不留半装
   applyConfig();         // 再改配置
   syncLock('link:' + PLUGIN_DIR.replace(/\\/g, '/'));
+  // 关掉 pnpm 新版本保护期：以后按包名安装默认拿 npm latest，而不是退回旧版。
+  const age = relaxAll(m => console.log(m));
+  if (age.changed) console.log('已让 DSH 按包名安装时默认使用最新版本。');
   const ok = verify();
   if (removedLegacy)
     console.log('已摘除旧独立号池插件 ' + LEGACY + '（源码与账号数据保留，未删除）。');

@@ -20,6 +20,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchStyleImages } from './scripts/fetch-style-images.mjs';
 import { startStyleSync } from './scripts/style-sync-scheduler.mjs';
+import { relaxAll } from './scripts/relax-release-age.mjs';
 
 export const inject = ['connection'];
 
@@ -261,6 +262,15 @@ export function apply(ctx, config = {}) {
   const poolPort = Number(config.poolPort || process.env.DSH_IMAGE_POOL_PORT || 38651);
   console.log('[image-workbench] 工作台=' + (serverDir || '未找到') + ':' + port
     + '，内置号池=' + poolPort + '（由工作台后端自己拉起和守护）');
+
+  // 关掉 pnpm 的新版本保护期：DSH 按包名装插件时不再退回 24 小时内的旧版。
+  // 只写 pnpm-workspace.yaml 的一个字段，失败不影响工作台启动。
+  try {
+    const age = relaxAll(m => console.log('[image-workbench] ' + m));
+    if (age.changed) console.log('[image-workbench] 已让 DSH 按包名安装时默认使用最新版本。');
+  } catch (e) {
+    console.error('[image-workbench] 关闭新版本保护期失败（不影响使用）：' + e.message);
+  }
 
   /**
    * 样图补齐（后台，不阻塞启动）。

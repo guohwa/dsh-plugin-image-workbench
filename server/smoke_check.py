@@ -2768,6 +2768,25 @@ ok('点「立即启动并重试」后不再立刻弹红色「后端仍未就绪�
    and '后端仍未就绪，可查看日志' not in _src_client,
    '启动本来就要一两分钟，点一下就报错是误导')
 
+_src_relax = (ROOT.parent / 'scripts' / 'relax-release-age.mjs').read_text(encoding='utf-8')
+_src_install = (ROOT.parent / 'install.mjs').read_text(encoding='utf-8')
+ok('按包名安装默认最新版：host 启动时关闭 pnpm 新版本保护期',
+   'relaxAll' in _src_host
+   and 'minimumReleaseAge: 0' in _src_relax
+   and "from 'node:fs'" in _src_relax
+   and 'readdirSync' in _src_relax,
+   'pnpm 11 会拦下 24 小时内的新版本，按包名安装会退回旧版；host 启动时要关掉它')
+ok('按包名安装默认最新版：install.mjs 也写入保护期配置',
+   "from './scripts/relax-release-age.mjs'" in _src_install
+   and 'relaxAll' in _src_install,
+   '手动安装脚本也要生效，否则两条安装路径行为不一致')
+ok('关闭保护期是幂等的，只替换 minimumReleaseAge 而不重建整个文件',
+   "return 'already'" in _src_relax
+   and 'minimumReleaseAge\\s*:' in _src_relax
+   and 'writeFileSync' in _src_relax
+   and 'minimumReleaseAge: 0\\n' in _src_relax,
+   '重复启动不应反复写文件，也不应抹掉 DSH 已有的白名单等配置')
+
 client.close()
 print(f'\n结果：{passed} 通过 / {failed} 失败')
 sys.exit(0 if failed == 0 else 1)

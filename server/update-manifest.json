@@ -9,15 +9,15 @@
 "size": 638
 },
 "host.js": {
-"sha1": "e8d49e6bcb4b4d57d6a1673f24868aab9212a041",
-"size": 44271
+"sha1": "f8f9db82cb573428277ead847efe8a9f4b04aa3f",
+"size": 44837
 },
 "install.mjs": {
-"sha1": "2605c34c6baaa18bd039d94d3b4f1905f0c4ceae",
-"size": 15516
+"sha1": "81a30aae8f2862984a876cc340c52cfda9a1016c",
+"size": 15824
 },
 "package.json": {
-"sha1": "2c5bc35ce5e8b192c8201f6a732b7997b48512f7",
+"sha1": "28b2a793caf476d527dacd5e5c235083a47e37d8",
 "size": 1781
 },
 "scripts/fetch-style-images.mjs": {
@@ -27,6 +27,10 @@
 "scripts/make_manifest.py": {
 "sha1": "5162813cdc8edd2e4fbe0d00a82ca1ec36d3bf5b",
 "size": 1476
+},
+"scripts/relax-release-age.mjs": {
+"sha1": "fd2d87d30e66af1c14afbd0ec7045a552b4b9814",
+"size": 3960
 },
 "scripts/release-notes.mjs": {
 "sha1": "10051678cf9e5b967cfacce266e1fe80db6a0028",
@@ -61,8 +65,8 @@
 "size": 4986
 },
 "server/changelog.json": {
-"sha1": "74429cb8a3f5b006de4b8ed8ed4c10885362c3bf",
-"size": 64602
+"sha1": "ca45582f2b232400965f45bfac8321f508e9de1b",
+"size": 65053
 },
 "server/composer.py": {
 "sha1": "9341f1b5228cd5602eff4d92ed98f76ecd8f407f",
@@ -109,8 +113,8 @@
 "size": 61
 },
 "server/smoke_check.py": {
-"sha1": "72f094473385151c700ebf79ee4a5fd21f102790",
-"size": 180755
+"sha1": "ee6e8040142741e29b1a5e9cbfbc2f653c7cdf88",
+"size": 181858
 },
 "server/static/access.html": {
 "sha1": "277bcca42bb5ba255547ff2572c9777a8ea930f2",
@@ -137,5 +141,5 @@
 "size": 4709
 }
 },
-"version": "1.1.131"
+"version": "1.1.132"
 }
