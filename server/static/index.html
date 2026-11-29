@@ -79,6 +79,10 @@
     letter-spacing:0;line-height:1.6;color:var(--accent-ink);background:var(--ok-bg);border:1px solid var(--bd-ok);
     text-decoration:none;white-space:nowrap;transition:background .15s,color .15s}
   header .gh-link:hover{background:var(--ok-bg);color:var(--accent-ink)}
+  header .gh-repo{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:500;
+    letter-spacing:0;line-height:1.6;color:var(--ink);background:var(--s1);border:1px solid var(--line);
+    text-decoration:none;white-space:nowrap;transition:background .15s,color .15s}
+  header .gh-repo:hover{background:var(--s2);color:var(--accent)}
   /* 顶部竖滚轮播提示条：标题右侧、操作按钮左侧。宽度贴合当前这条提示（跟着轮播伸缩），不拉满 */
   .header-ad{flex:0 1 auto;min-width:0;max-width:440px;display:flex;align-items:center;gap:8px;
     margin:0 4px;height:30px;padding:0 10px;background:var(--ok-bg);border:1px solid var(--bd-ok);border-radius:8px;overflow:hidden}
@@ -249,6 +253,7 @@
   #configDlg.pool-only .cfg-tabs,#configDlg.pool-only #tabIface,#configDlg.pool-only #cfgFoot{display:none}
   /* 弹窗模式的 660px 高度上限在整页会留下大块空白，整页时撑满剩余高度 */
   #configDlg.pool-only #tabPool{flex:1 1 auto;height:auto}
+
   @media (max-width:1180px){main{grid-template-columns:minmax(0,1fr)}
     /* 与 main:not(.single-mode) aside.panel.right 的 sticky 规则同特异性，窄屏才能真正退回文档流 */
     main:not(.single-mode) aside.panel.right,main.single-mode aside.panel.right{
@@ -1627,8 +1632,9 @@
   </div>
   <div class="iw-head-main">
     <h1><a class="gh-link" href="https://mp.weixin.qq.com/s/dQ48uZSEurgBD3py1YwPNQ"
-      target="_blank" rel="noopener noreferrer" title="微信公众号：Bluxe的AI办公笔记">#Bluxe的AI办公笔记</a></h1>
-    <div class="sub">选题和文案 → 拆分镜 → handraw-style 配图 → 生成提示词 → 批量出图 → 排版预览</div>
+      target="_blank" rel="noopener noreferrer" title="微信公众号：Bluxe的AI办公笔记">#Bluxe的AI办公笔记</a>
+      <a class="gh-repo" href="https://github.com/guohwa/dsh-plugin-image-workbench"
+      target="_blank" rel="noopener noreferrer" title="GitHub 项目主页：源码、更新说明、提问题">GitHub 主页</a></h1>
   </div>
   <div class="header-ad" id="headerAd" title="使用提示">
     <span class="ad-tag">提示</span>
@@ -1993,6 +1999,7 @@
     </div>
     <div class="status" id="viewerMeta">预览显示压缩图 · 单击看原图 · 滚轮放大</div>
   </aside>
+
 </main>
 
 <dialog id="importDlg">
@@ -9895,7 +9902,8 @@ setInterval(refreshPool, 10000);
   ['hot','copy','single','multi','history','monitor','pool'].forEach(k=>{
     const e = document.createElement('div');
     e.className = 'page'; e.id = 'page' + k[0].toUpperCase() + k.slice(1); e.hidden = true;
-    P[k] = e; main.insertBefore(e, aside);
+    main.insertBefore(e, aside);
+    P[k] = e;
   });
 
   /* 热榜已经有整页榜单：文案页不再重复 AI 热点 / 推荐话题两张卡。
@@ -10216,5 +10224,6 @@ setInterval(refreshPool, 10000);
   };
 })();
 </script>
+
 </body>
 </html>

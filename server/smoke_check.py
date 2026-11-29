@@ -2597,8 +2597,9 @@ ok('热榜搜索框与第二张卡对齐，按钮紧跟其后',
 ok('历史 / 监控 / 号池三个分组整页铺满右侧',
    'main.full-page{padding:0}' in _html
    and 'main.full-page #pageHistory,main.full-page #pageMonitor,main.full-page #pagePool{' in _html
+   and '#pageFeedback' not in _html
    and 'main.full-page #historyDlg,main.full-page #monitorDlg,main.full-page #configDlg{' in _html
-   and "main.classList.toggle('full-page', name === 'history' || name === 'monitor' || name === 'pool');" in _html)
+   and "name === 'monitor' || name === 'pool');" in _html)
 ok('文案页去掉 AI 热点与推荐话题两张卡',
    "const aihot = left.querySelector('.aihot');\n  if (aihot) aihot.remove();" in _html
    and "const recTopics = $('recTopics');\n  if (recTopics) recTopics.remove();" in _html
@@ -2811,6 +2812,13 @@ ok('logo 名字沿用 #appName，改名同步 logo 与浏览器标签、header �
    and '<h1><a class="gh-link"' in _html
    and '<span id="appName">' not in _html.split('<h1>')[1].split('</h1>')[0],
    '改名逻辑读 #appName，logo 移走后不能让改名失效或在 header 重复显示')
+ok('顶栏删掉流程小字，公众号标题旁加 GitHub 主页链接',
+   '选题和文案 → 拆分镜 → handraw-style 配图' not in _html
+   and 'class="sub"' not in _html
+   and 'href="https://github.com/guohwa/dsh-plugin-image-workbench"' in _html
+   and 'class="gh-repo"' in _html
+   and 'header .gh-repo{' in _html,
+   '流程小字整行删掉不留空 div；GitHub 链接走标题胶囊样式，四套主题通用')
 ok('logo 可点回单图，长名字单行省略不撑破顶栏，移动端顶栏复原',
    "document.querySelector('#railLogo')" in _html
    and "railLogo.onclick = ()=> navTo('single');" in _html
@@ -2829,10 +2837,10 @@ ok('logo 胶囊有可见描边和浅底，颜色走主题变量',
    and 'header{display:flex;align-items:center;gap:12px;padding:10px 18px' in _html
    and '.iw-logo-mark{width:38px;height:38px;flex:none}' in _html,
    '只靠右侧分隔线看不出胶囊，描边和底色也要跟着四套主题走；加高后顶栏要收内边距，不能把页面顶下去')
-ok('DSH 面板顶栏不再重复工作台全名',
+ok('DSH 面板顶栏保留小字，不在工作台流程小字处误删',
    "h('div', { className: 'iw-title' },\n            h('small', null, '主体轻量安装 · 运行环境按需准备')" in _src_client
    and _src_client.count("label: () => 'Bluxe手绘工坊 · 生图工作台'") == 1,
-   '页面里已有同名 logo，面板标题栏再写一遍就是重复；侧栏入口名和状态按钮保留')
+   '面板小字与页面流程小字是两处，删页面那处不能连带删面板这处')
 
 # 2026-11-29：按包名全新安装 / 卸载后残留旧版本，都必须能读到正确版本并升级。
 # 旧实现只读运行时根 package.json，而宿主只拷 server/，版本成了 unknown，

@@ -265,6 +265,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Handraw Workbench", lifespan=lifespan)
+
+
 @app.get("/img/{full_path:path}")
 async def img_with_fallback(full_path: str):
     """风格/版式预览图路由（带兜底占位）。

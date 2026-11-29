@@ -1,19 +1,44 @@
+<div align="center">
+
 # Bluxe Image Workbench
+
+**An AI image-generation workbench in the DSH sidebar: from trending topics to storyboard images, all in one place.**
 
 [简体中文](./README.md) · English · [MIT License](./LICENSE)
 
-![Bluxe Image Workbench · UI Preview](./docs/preview.png)
+A question, a complaint, an idea — pair it with the right images and you have something publishable. This workbench puts "find a topic → write the copy → split into shots → match images → generate" into a single workspace. Pick a format, style and palette, type a sentence or let the AI draft the prompt, and generate a set of images in one click.
 
-Bluxe Image Workbench is an **AI image-generation workbench** that lives in the sidebar of the DSH desktop app.
+**A built-in account pool means it works right after install, with no API key to apply for.** Prefer your own image model? Switch to any OpenAI-compatible endpoint in a click. The backend runs locally at `http://127.0.0.1:8092/` and also works standalone without DSH.
 
-Pick a format, style and palette, type a sentence about what you want (or let the built-in AI draft the prompt), and generate a set of images in one click — great for WeChat articles, photography mockups, posters and more.
+📧 Questions, suggestions, collaboration: **guohwa@qq.com**
 
-The part that saves you the most hassle: it ships with a built-in account pool, so it works right after install without you hunting for an API key. Prefer your own image model? Switch to any OpenAI-compatible endpoint in a click.
+</div>
 
-Open `http://127.0.0.1:8092/` in a browser to use the workbench; the backend also runs standalone without DSH.
+## Screenshots
+
+The sidebar is organised by workflow step — switch between groups without jumping between tools.
+
+### Daily Trends · find a topic
+
+Eight platforms in one place: Toutiao, Baidu, Douyin, Weibo, Zhihu, Bilibili, AI Hot and AI News. It only fetches when you click "Refresh"; otherwise you see the local snapshot. Find something useful? Click "Use as topic" to carry it straight into the writing group.
+
+![Daily trends group](./docs/ui-hot.png)
+
+### Single Image · illustrate your copy
+
+Pick a format, style and palette, with an optional reference image. Formats and styles are chosen first and then combined: your selected combo is turned into a prompt based on what you wrote, and the preview panel on the right shows the result before you generate.
+
+![Single image group](./docs/ui-single.jpg)
+
+### Multi-image Storyboard · tell a story in a set
+
+Split a topic or article into shots, give each shot its own format, style and palette, then queue them for batch generation. Made for WeChat articles, Xiaohongshu grids, poster series — anything that needs several images to tell one story.
+
+![Multi-image storyboard group](./docs/ui-multi.jpg)
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Capabilities](#capabilities)
 - [Architecture](#architecture)
 - [Requirements](#requirements)
