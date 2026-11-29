@@ -20,6 +20,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchStyleImages } from './scripts/fetch-style-images.mjs';
 import { startStyleSync } from './scripts/style-sync-scheduler.mjs';
+import { createWorkbenchProxy, PROXY_PATH } from './scripts/wb-proxy.mjs';
 import { relaxAll } from './scripts/relax-release-age.mjs';
 
 export const inject = ['connection'];
@@ -262,6 +263,65 @@ export function apply(ctx, config = {}) {
   const poolPort = Number(config.poolPort || process.env.DSH_IMAGE_POOL_PORT || 38651);
   console.log('[image-workbench] 工作台=' + (serverDir || '未找到') + ':' + port
     + '，内置号池=' + poolPort + '（由工作台后端自己拉起和守护）');
+
+  let proxyReady = false;
+  let proxyError = '';
+
+  // webServer 可能比本插件晚就绪（它由另一个插件提供），所以注册要「等」而不是
+  // 在 apply 里查一次就算：查不到就等 ctx.inject(['webServer']) 的回调，另外
+  // 每次读面板状态时再补一次。原来的写法在 apply 时 ctx.get('webServer') 为
+  // undefined，于是整个 iframe 一直退回 127.0.0.1、面板里显示「拒绝连接」。
+  const proxyLog = (text) => {
+    try {
+      mkdirSync(RUNTIME_DIR, { recursive: true });
+      appendFileSync(join(RUNTIME_DIR, 'proxy.log'),
+        '[' + new Date().toISOString() + '] ' + text + '\n');
+    } catch { /* 日志而已 */ }
+  };
+  const lookupWebServer = () => {
+    let ws;
+    try { ws = ctx.webServer; } catch { /* 本上下文没注入，读不到就换 ctx.get */ }
+    if (ws) return ws;
+    try { return typeof ctx.get === 'function' ? ctx.get('webServer') : undefined; } catch { return undefined; }
+  };
+  const registerProxy = (webServer, source) => {
+    if (proxyReady) return true;
+    if (!webServer || typeof webServer.register !== 'function') {
+      proxyError = source + '：没有可用的 webServer 服务';
+      return false;
+    }
+    try {
+      const dispose = webServer.register({
+        kind: 'prefix',
+        path: PROXY_PATH,
+        handler: createWorkbenchProxy({ port: state.port }),
+      });
+      proxyReady = true;
+      proxyError = '';
+      try { if (typeof ctx.effect === 'function') ctx.effect(() => dispose); } catch { /* 父 fiber 已释放 */ }
+      console.log('[image-workbench] 已挂载同源代理 ' + PROXY_PATH + '/ → 127.0.0.1:' + state.port
+        + '（' + source + '）');
+      proxyLog('mounted ' + PROXY_PATH + ' via ' + source);
+      return true;
+    } catch (error) {
+      proxyError = source + '：' + error.message;
+      console.warn('[image-workbench] 同源代理挂载失败（' + source + '）：' + error.message);
+      proxyLog('mount failed via ' + source + ': ' + error.message);
+      return false;
+    }
+  };
+
+  if (!registerProxy(lookupWebServer(), 'apply') && typeof ctx.inject === 'function') {
+    try {
+      ctx.inject(['webServer'], (sub) => {
+        registerProxy(sub.webServer, 'inject');
+      });
+      proxyLog('waiting for webServer via ctx.inject');
+    } catch (error) {
+      proxyLog('ctx.inject(webServer) failed: ' + error.message);
+    }
+  }
+
 
   // 关掉 pnpm 的新版本保护期：DSH 按包名装插件时不再退回 24 小时内的旧版。
   // 只写 pnpm-workspace.yaml 的一个字段，失败不影响工作台启动。
@@ -864,6 +924,8 @@ export function apply(ctx, config = {}) {
     methods: ['GET', 'POST'],
     requestBody: 'buffered',
     async fetch(request) {
+      // webServer 晚就绪的场景：第一次打开面板时再补挂一次（幂等）
+      if (!proxyReady) registerProxy(lookupWebServer(), 'status');
       let action = 'status';
       if (request.method === 'POST') {
         try { action = String((await request.json()).action || 'status'); } catch { /* 空 body */ }
@@ -895,6 +957,9 @@ export function apply(ctx, config = {}) {
         ok: true,
         name: '生图工作台（图文 / 摄影）',
         url: state.url,
+        // 面板 iframe 该用的同源地址（宿主没挂上代理时为空，client 退回直连 url）
+        framePath: proxyReady ? PROXY_PATH + '/' : '',
+        frameError: proxyError,
         port: state.port,
         running,
         pool,

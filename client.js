@@ -9,6 +9,57 @@ window.__ModuleLoader__.load({
     const { createElement: h, useState, useEffect, useCallback } = require('react');
     const PANEL = 'image-workbench';
     const STATUS_API = '/api/image-workbench.status';
+
+    /**
+     * DSH 可能被反代在子路径下（fnOS 就是 /app/<id>/）：面板 iframe 必须带同一前缀，
+     * 否则同源代理 /wb/ 会落到反代的 SPA 兜底上，iframe 里看到的就不是工作台。
+     * 前缀从加载本 bundle 的 <script src>（形如 <前缀>/plugins/<id>/client.js）反推，
+     * 根路径部署时是空串；拿不到脚本元素时退回页面自身路径。
+     */
+    const detectAppBase = () => {
+      const strip = p => String(p || '').replace(/\/+$/, '');
+      const fromPath = p => {
+        const m = /^(.*?)\/plugins\//.exec(String(p || ''));
+        return m ? strip(m[1]) : null;
+      };
+      try {
+        const src = document.currentScript && document.currentScript.src;
+        if (src) {
+          const base = fromPath(new URL(src, document.baseURI || location.href).pathname);
+          if (base !== null) return base;
+        }
+      } catch { /* 不是浏览器环境 */ }
+      try {
+        for (const el of document.querySelectorAll('script[src]')) {
+          const base = fromPath(new URL(el.src, document.baseURI || location.href).pathname);
+          if (base !== null) return base;
+        }
+      } catch { /* 极简 DOM 没有完整查询能力 */ }
+      try {
+        // fnOS 把 DSH 挂在 /app/<应用名>/ 下：页面可能已经进了子路由，
+        // 从路径里直接认前缀，避免 iframe 落到反代的 SPA 兜底上
+        const m = /^(\/app\/[^/]+)(?:\/|$)/.exec(String(location.pathname || ''));
+        if (m) return strip(m[1]);
+      } catch { /* 无 location */ }
+      try {
+        const p = new URL(document.baseURI || location.href).pathname;
+        if (p.endsWith('/')) return strip(p);
+      } catch { /* 无 document.baseURI */ }
+      return '';
+    };
+    const APP_BASE = detectAppBase();
+    /** 站内根绝对路径补应用前缀；外部 URL、协议相对、blob:/data: 原样返回。 */
+    const absAppPath = (u) => {
+      const s = String(u == null ? '' : u);
+      if (!s || s[0] !== '/' || s[1] === '/') return s;
+      if (!APP_BASE || s === APP_BASE || s.indexOf(APP_BASE + '/') === 0) return s;
+      return APP_BASE + s;
+    };
+    /** 面板 iframe 地址：优先宿主挂的同源代理，没有才退回直连端口。 */
+    const workbenchUrl = (status) => {
+      if (status && status.framePath) return absAppPath(status.framePath);
+      return (status && status.url) || 'http://127.0.0.1:8092/';
+    };
     const CSS = `
 .iw-root{display:flex;flex-direction:column;height:100%;min-height:0;width:100%;background:#e7eaee;color:#1c1e21;font:14px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;box-sizing:border-box}
 .iw-root *{box-sizing:border-box}
@@ -115,7 +166,8 @@ window.__ModuleLoader__.load({
       }, [notice]);
 
       const copyUrl = useCallback(async () => {
-        const url = status?.url || 'http://127.0.0.1:8092/';
+        let url = workbenchUrl(status);
+        try { url = new URL(url, location.href).toString(); } catch { /* 手工拼的地址照原样复制 */ }
         try {
           await navigator.clipboard.writeText(url);
           setNotice({ ok: true, text: '地址已复制', hint: '已复制到剪贴板，可直接粘到浏览器打开：' + url });
@@ -178,7 +230,7 @@ window.__ModuleLoader__.load({
       // status.starting 是后端精确报的「进程已拉起、端口还没通」，用它决定转圈文案。
       const booting = Boolean(status && !status.running && !failure);
       const reallyStarting = Boolean(status?.starting);
-      const appUrl = status?.url || 'http://127.0.0.1:8092/';
+      const appUrl = workbenchUrl(status);
       const guard = status?.watchdog;
       const guardText = !status ? '检查中'
         : !guard ? '守护未加载 · 需重启 DSH'
