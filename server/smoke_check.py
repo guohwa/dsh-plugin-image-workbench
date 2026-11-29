@@ -30,8 +30,10 @@ def ok(name, cond, detail=''):
 print('=== 1. 关键符号 ===')
 sys.path.insert(0, str(ROOT))
 import app, pool, pool_admin, pool_service, composer, history, imaging, catalog, access, drafts, novel_overlay
-import hot_facts
+import hot_facts, prompt_studio
 for mod, names in [
+    # 提示词工坊：独立分组，接口在就说明没被别的改动顺手删掉
+    (prompt_studio, ['catalog', 'build', 'PRESETS_DATA', '_find', '_split_colors']),
     (app, ['app', 'POOL', 'HISTORY', 'DRAFTS', 'CATALOG', 'api_generate',
            'api_compose', '_finish_with_replace']),
     (pool, ['PoolManager', 'load_config', 'pool_api_key', 'raise_for_response',
@@ -211,7 +213,8 @@ ok('前端停止链路完整',
 ok('单图快出有独立停止按钮，只停自己的任务',
    'id="qsStop"' in _src_html and 'let _qsJobId = null;' in _src_html
    and 'body: JSON.stringify({job_id: _qsJobId})' in _src_html
-   and "$('#stopGen').onclick = stopBatchJobs;" in _src_html
+   and "$('#stopGen').onclick = ()=>" in _src_html
+   and 'return stopBatchJobs();' in _src_html
    and "$('#monStop').onclick = stopAllJobs;" in _src_html
    and 'async function stopBatchJobs' in _src_html
    and 'body: JSON.stringify({job_ids: ids})' in _src_html)
@@ -980,6 +983,7 @@ routes = [
     ('/api/pool/service', 200),
     ('/api/pool/proxy', 200),
     ('/api/config', 200),
+    ('/api/prompt/catalog', 200),
     ('/img/individual/FA/FA-001.webp', 200),
 ]
 for path, expect in routes:
@@ -988,6 +992,76 @@ for path, expect in routes:
         ok(f'GET {path}', r.status_code == expect, f'HTTP {r.status_code} / {len(r.content)}B')
     except Exception as e:
         ok(f'GET {path}', False, type(e).__name__ + ': ' + str(e)[:100])
+
+try:
+    pc = client.get('/api/prompt/catalog').json()
+    ok('提示词口味表非空', len(pc.get('flavors') or []) >= 10, f"{len(pc.get('flavors') or [])} 个口味")
+    ok('提示词选项齐全', all(pc.get(k) for k in ('shots', 'tones', 'genders')),
+       f"{len(pc.get('shots') or [])}/{len(pc.get('tones') or [])}/{len(pc.get('genders') or [])}")
+    b1 = client.post('/api/prompt/build', json={'flavor': 'strawberry-cake'}).json()
+    ok('提示词能拼出来', bool(b1.get('ok')) and 'pop-art' in (b1.get('prompt') or ''),
+       f"{len(b1.get('prompt') or '')} 字符")
+    ok('提示词中英双份', bool(b1.get('prompt_zh')) and '波普' in b1.get('prompt_zh', ''))
+    b2 = client.post('/api/prompt/build',
+                     json={'flavor': 'matcha-pudding', 'shot': 'close', 'tone': 'pastel'}).json()
+    ok('构图档生效', 'close-up crop' in b2.get('prompt', ''))
+    ok('色调档生效', 'pastel' in b2.get('prompt', '') and 'ultra saturated' not in b2.get('prompt', ''))
+    ok('少年档生效', 'anime boy' in b2.get('prompt', ''))
+    b3 = client.post('/api/prompt/build', json={'food': 'Tiramisu', 'colors': 'Coffee Brown'}).json()
+    ok('自定义口味 + 单色告警', bool(b3.get('ok')) and bool(b3.get('warnings')),
+       '; '.join(b3.get('warnings') or [])[:60])
+
+    # 多系列 + 批量：系列下拉是数据驱动的，批量按口味顺序往后取
+    ok('目录里系列表带 Niji 系',
+       any(x.get('id') == 'pop-food-girl' and 'Niji' in (x.get('label') or '')
+           for x in (pc.get('series') or [])))
+    ok('系列不再带副标题 hint',
+       all('hint' not in x for x in (pc.get('series') or [])),
+       '用户 2026-11-30：那句「粗描边 + 网点…」看不懂，去掉')
+    ok('目录带张数刻度且与上限一致',
+       pc.get('max_batch') == 8 and pc.get('counts') == list(range(1, 9)),
+       f"max_batch={pc.get('max_batch')}")
+    bs = client.post('/api/prompt/batch', json={'flavor': 'cat', 'count': 3}).json()
+    _bs_items = bs.get('items') or []
+    ok('批量按口味顺序往后取，三条互不相同',
+       bool(bs.get('ok')) and len(_bs_items) == 3
+       and len({i.get('food') for i in _bs_items}) == 3,
+       str([i.get('food_zh') for i in _bs_items])[:60])
+    ok('批量条数上限夹在 8',
+       client.post('/api/prompt/batch', json={'flavor': 'cat', 'count': 99}).json().get('count') == 8)
+    _bc = client.post('/api/prompt/batch', json={'food': 'Tiramisu', 'count': 5}).json()
+    ok('自定义食物批量退化为单条并给出说明',
+       _bc.get('count') == 1 and bool(_bc.get('note')), str(_bc.get('note'))[:40])
+    ok('未知系列明确报错不静默回默认',
+       client.post('/api/prompt/build',
+                   json={'series': 'nope', 'flavor': 'cat'}).json().get('ok') is False)
+    _bm = client.post('/api/prompt/batch', json={'flavor': 'matcha-pudding', 'count': 2}).json()
+    _bm_items = _bm.get('items') or []
+    _bg = client.post('/api/prompt/batch',
+                      json={'flavor': 'matcha-pudding', 'count': 2, 'gender': 'boy',
+                            'gender_touched': True}).json()
+    ok('点过性别才统一套用，否则每条按自己预设',
+       [i.get('gender') for i in _bm_items] == ['boy', 'girl']
+       and all(i.get('gender') == 'boy' for i in (_bg.get('items') or [])),
+       str([i.get('gender') for i in _bm_items]))
+    # 「选 3 种」时用户最容易怀疑「是不是出了三个一样的」，两点必须成立：
+    # 批次内口味互不重复；手改字段被忽略时要明说
+    _br = client.post('/api/prompt/batch',
+                      json={'flavor': 'strawberry-cake', 'count': 3}).json()
+    ok('选 3 种出的是 3 个不同口味，不是同一口味的 3 张',
+       _br.get('count') == 3
+       and len({i.get('food') for i in (_br.get('items') or [])}) == 3,
+       str([i.get('food_zh') for i in (_br.get('items') or [])])[:60])
+    _bt = client.post('/api/prompt/batch',
+                      json={'flavor': 'strawberry-cake', 'count': 3,
+                            'hair': 'black long hair', 'colors': 'Sky Blue,Grey'}).json()
+    ok('批量忽略手改参数时明确告知，不静默吞掉',
+       '发型' in (_bt.get('note') or '') and '配色' in (_bt.get('note') or ''),
+       str(_bt.get('note'))[:60])
+    ok('没改参数时不塞无意义的提示',
+       not _br.get('note'))
+except Exception as e:
+    ok('提示词工坊接口', False, type(e).__name__ + ': ' + str(e)[:100])
 
 try:
     p = client.get('/api/pool').json()
@@ -2188,6 +2262,18 @@ ok('多图模式标题加粗、字号与单图快出一致，且带绿色图标'
    all(s in _mh_css for s in ('font-size:12.5px', 'font-weight:600', 'color:var(--ink)'))
    and '.mode-head svg{width:15px;height:15px;color:var(--accent-ink)}' in _html
    and 'class="plabel mode-head"><svg' in _html)
+# 2026-11-29：工具条按钮改名「导入分镜」，弹窗说明收成一段、不再换行
+ok('多图工具条按钮叫「导入分镜」，不再叫粘贴清单',
+   'id="importItems" type="button">导入分镜</button>' in _html
+   and '粘贴清单' not in _html)
+ok('导入分镜说明改成「参照下面的格式」，提示词入口并到同一段',
+   _html.count('整段贴进来即可，参照下面的格式。识别出几张就生成几张图。贴的是现成提示词？') == 2
+   and '每条以' not in _html
+   and '遇到下一个编号自动断开' not in _html)
+ok('导入提示词说明紧跟前句不换行，改为「没有标题，直接点批量出图」',
+   'markdown 代码围栏会自动剥掉。导入的提示词没有标题，直接点击「批量出图」即可。' in _html
+   and '重新拼装' not in _html
+   and '导入后标题和正文保持空白' not in _html)
 # 2026-11-26 三次调整：单图快出与上方四张卡关联，选型变了重拼；不碰多图模式
 ok('单图快出用选型指纹和原始关键字保证与上方四张卡关联',
    'function qsCardFingerprint()' in _html
@@ -2525,7 +2611,7 @@ ok('配图工坊四张卡共用一份节点，切单图 / 多图时跟随移动'
 ok('排版预览只在单图 / 多图页常驻，文案页页头只留清空与号池',
    "const work = (name === 'single' || name === 'multi');" in _html
    and 'aside.hidden = !work;' in _html
-   and "headActs.style.display = (work || name === 'copy') ? '' : 'none';" in _html
+   and "headActs.style.display = (work || name === 'copy' || name === 'prompt') ? '' : 'none';" in _html
    and "headActs.classList.toggle('copy-mode', name === 'copy');" in _html
    and '.head-acts.copy-mode > :not(#resetAll):not(.pool-chip){display:none}' in _html
    and "if(hbDlg.dataset.inline)" in _html)
@@ -2608,7 +2694,133 @@ ok('历史 / 监控 / 号池三个分组整页铺满右侧',
    and 'main.full-page #pageHistory,main.full-page #pageMonitor,main.full-page #pagePool{' in _html
    and '#pageFeedback' not in _html
    and 'main.full-page #historyDlg,main.full-page #monitorDlg,main.full-page #configDlg{' in _html
-   and "name === 'monitor' || name === 'pool');" in _html)
+   and "|| name === 'prompt');" in _html)
+# 2026-11-29：提示词工坊独立分组，整页铺满；拼词走 /api/prompt/*
+ok('提示词工坊是独立分组，整页布局',
+   "data-nav=\"prompt\"" in _html
+   and "'prompt','history','monitor','pool'" in _html
+   and "main.full-page #pagePrompt{height:calc(100vh - var(--hot-top,69px))}" in _html
+   and "if (name === 'prompt' && window.iwPromptInit) window.iwPromptInit();" in _html
+   and "'/api/prompt/build'" in _html
+   and 'id="tplPrompt"' in _html
+   and '提示词工坊' in _html)
+# 2026-11-29 二轮：系列下拉（后续加系列只加数据）+ 张数批量 + 结果区铺满
+ok('提示词分组支持多系列、批量出稿',
+   'id="pgSeries"' in _html and 'id="pgCount"' in _html
+   and "fetch(n > 1 ? '/api/prompt/batch' : '/api/prompt/build'" in _html
+   and 'function switchSeries(' in _html
+   and 'align-items:stretch' in _html
+   and '.pg-item{background:var(--s1);border:1px solid var(--line);border-radius:12px;' in _html
+   and '.pg-res.single .pg-item{flex:1 1 auto}' in _html)
+# 2026-11-29 三轮：口味下拉只能选一个，选多种时必须在出稿前就摊平「本次出哪几种」，
+# 否则用户以为出的是同一口味的 N 张变体
+ok('「张数」改讲「种类」，出稿前摊平本次口味且可点换起点',
+   'id="pgPlan"' in _html
+   and 'id="pgFlavorHint"' in _html
+   and 'function planList(' in _html
+   and 'function paintPlan(' in _html
+   and 'function paintBuildBtn(' in _html
+   and "o.textContent = n + ' 种'" in _html
+   and "h.textContent = n > 1" in _html
+   and 'pick(f);   /* pick 内部会重绘预告条，这里不再重复渲染 */' in _html
+   and '.pg-plan-c.on{background:var(--accent-ink)' in _html)
+# 2026-11-29 八轮：工坊不再导入多图，点「生成图片」直接提交出图，结果落在自己的预览里
+ok('工坊直接出图：提交 /api/generate、自己轮询、不写多图 state',
+   "mode: 'image', topic: topic, prompt: it.prompt || ''" in _html
+   and "await fetch('/api/jobs/' + ids[i]" in _html
+   and 'S.out.push(' in _html
+   and 'function paintPv(' in _html
+   and 'row.hand = true' not in _html
+   and 'pgToMulti' not in _html)
+# 2026-11-30：工坊标题下那句「粗描边 + 网点 + 高饱和撞色…」用户看不懂，删掉；
+# 「口味」是美食系列的说法，以后换系列就不再是口味，界面统一改叫「主题」
+ok('工坊标题不带副标题，界面词用「主题」不用「口味」',
+   'id="pgSeriesHint"' not in _html
+   and '粗描边 + 网点' not in _html
+   and '口味' not in _html
+   and '主题 <i id="pgFlavorHint">选一个，参数自动带出</i>' in _html
+   and '主题英文名' in _html,
+   '系列不一定和食物有关，界面词要能通用')
+ok('提示词页第三栏是排版预览，手机壳里显示生成结果',
+   'grid-template-columns:372px minmax(0,1fr) 440px' in _html
+   and 'id="pgCover"' in _html
+   and 'id="pgPvPrev"' in _html
+   and 'id="pgPvNext"' in _html
+   and 'id="pgGen" type="button" disabled>生成图片<' in _html
+   and 'id="pgStop"' in _html)
+# 2026-11-30：第三栏必须和多图右栏同宽 440（用户报「预览这么窄 做成和多图完全一样」），
+# 两个下载按钮也照抄多图的 .dl-row + btn ghost，不许再整出第三套样式
+ok('预览栏宽度跟随多图右栏 440，窄屏也不回落成 268',
+   'grid-template-columns:372px minmax(0,1fr) 440px' in _html
+   and 'grid-template-columns:344px minmax(0,1fr) 440px' in _html
+   and 'minmax(0,1fr) 296px' not in _html
+   and 'minmax(0,1fr) 268px' not in _html
+   and '.pg-phone{max-width:440px;margin:0 auto}' in _html,
+   '第三栏被压窄会让预览不像手机，也与多图页对不上')
+ok('预览栏两个下载按钮与多图页同一套结构与尺寸',
+   'class="dl-row pg-dl" id="pgDlRow"' in _html
+   and 'id="pgDownload" download disabled' in _html
+   and 'id="pgDownloadAll" type="button" disabled' in _html
+   and '.pg-dl{margin:9px 0 0}' in _html
+   and 'el(\'pgDownloadAll\').onclick = downloadAllZip;' in _html
+   and "fetch('/api/zip'" in _html
+   and 'function paintDl(' in _html,
+   '两个下载按钮要和多图页一致：当前图走 history download，全部走 /api/zip')
+# 2026-11-30：预览栏一进来就写「生成中 / 正在出图…」——根因是 build() 拼提示词时借用了
+# S.busy，render() 顺手 paintPv()，于是把「正在出图」焊死在没出图的状态上，且 finally 后不重绘。
+# 现在忙碌态只认 S.gen（真在轮询这批 job），拼提示词不影响预览。
+ok('预览栏初始不假装在出图，忙碌态只认 S.gen',
+   'id="pgPvMeta"></span>' in _html
+   and '<div class="pg-cover" id="pgCover"></div>' in _html
+   and '.pg-cover:empty::after' in _html
+   and 'S.busy ?' not in _html
+   and 'cover.textContent = S.gen' in _html
+   and 'if (meta) meta.textContent = S.gen' in _html
+   and 'S.gen = true' in _html
+   and 'S.gen = false' in _html
+   and '等待生成' not in _html.split('id="tplPrompt"')[1].split('</template>')[0],
+   '拼提示词复用出图状态位，会让预览栏一直挂着「生成中」')
+ok('点「生成图片」按钮有转圈动效，且不被禁用态洗白',
+   '#pgGen.loading::before' in _html
+   and 'animation:iwSpin .68s linear infinite' in _html
+   and '#pgGen.loading:disabled{opacity:1;cursor:progress}' in _html
+   and '@keyframes pgBreathe' in _html
+   and "btn.classList.add('loading')" in _html
+   and "btn.classList.remove('loading')" in _html
+   and "btn.textContent = '生成中 ' + finished + '/' + ids.length" in _html,
+   '点了没反馈，用户会以为没点上')
+# 2026-11-30：提示词页页头只露「一键清空 / 停止生图 / 号池」，两个按钮都只作用本页
+ok('提示词页页头只留清空·停止·号池，且只作用本页',
+   '.head-acts.prompt-mode > :not(#resetAll):not(#stopGen):not(.pool-chip){display:none}' in _html
+   and "(work || name === 'copy' || name === 'prompt')" in _html
+   and "headActs.classList.toggle('prompt-mode', name === 'prompt')" in _html
+   and "if (window.currentNav === 'prompt'){ if (window.iwPromptReset) window.iwPromptReset(); return; }" in _html
+   and "if (window.currentNav === 'prompt' && window.iwPromptStop) return window.iwPromptStop();" in _html
+   and 'window.iwPromptReset = resetPage;' in _html
+   and 'window.iwPromptStop = stopPage;' in _html
+   and 'window.iwPromptSync = syncStopBtn;' in _html
+   and "if (_sg2 && window.currentNav !== 'prompt')" in _html
+   and 'function resetPage(' in _html
+   and 'function stopPage(' in _html,
+   '两个按钮共用页头，不分流就会清掉别的分组 / 停掉别页的任务')
+# 2026-11-30：工坊点图必须走和多图一样的站内大图查看器，不许 window.open 甩到浏览器新标签
+ok('工坊点图走站内大图查看器，左右可翻且小预览跟着走',
+   'img.onclick = function(){ openBig(S.pvIdx); };' in _html
+   and 'window.openViewerFor = function(list, idx, onStep)' in _html
+   and "if (cur.url) window.open(cur.url, '_blank', 'noopener');" not in _html
+   and "VIEW.kind = 'prompt';" in _html
+   and "S.pvIdx = i; paintPv();" in _html
+   and "if (VIEW.kind === 'result'){ setCurIndex(VIEW.i); selectResult(VIEW.i); }" in _html
+   and "else if (prompt && VIEW.onStep) VIEW.onStep(VIEW.i);" in _html,
+   '用浏览器新标签打开大图会丢掉整批图片的翻页和下载')
+# 2026-11-29 四轮回归：给 #pagePrompt 写裸 display:flex 会把 hidden 压死
+# （[hidden] 是 (0,1,0)，ID 选择器是 (1,0,0)），切到多图后工坊照样显示、把右栏挤成竖条
+ok('提示词页的 display 挂 :not([hidden])，切别组不残留',
+   '#pagePrompt:not([hidden]){display:flex;flex-direction:column}' in _html
+   and '#pagePrompt:not([hidden]){display:block}' in _html
+   and '#pagePrompt{padding:12px 14px 16px;overflow:auto;min-height:0}' in _html
+   and '.page[hidden]{display:none!important}' in _html,
+   '裸 display 写在 #pagePrompt 上会让 hidden 失效')
 ok('文案页去掉 AI 热点与推荐话题两张卡',
    "const aihot = left.querySelector('.aihot');\n  if (aihot) aihot.remove();" in _html
    and "const recTopics = $('recTopics');\n  if (recTopics) recTopics.remove();" in _html

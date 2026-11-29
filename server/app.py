@@ -39,6 +39,7 @@ import imaging
 import pool as pool_mod
 import pool_admin
 import pool_service
+import prompt_studio
 import recommend as recommend_mod
 from starlette.concurrency import run_in_threadpool
 from drafts import Drafts
@@ -1293,6 +1294,50 @@ async def api_upgrade_restart():
         os._exit(0)
     asyncio.create_task(_bye())
     return JSONResponse({"ok": True})
+
+
+class PromptBuildBody(BaseModel):
+    """提示词工坊的请求体：全部可选，缺省走预设。"""
+    series: str = ""
+    flavor: str = ""
+    food: str = ""
+    food_zh: str = ""
+    title: str = ""
+    colors: str = ""
+    hair: str = ""
+    hairpins: str = ""
+    headphones: str = ""
+    shot: str = "full"
+    tone: str = "pop"
+    gender: str = ""
+    gender_touched: bool = False
+    count: int = 1
+
+
+@app.get("/api/prompt/catalog")
+async def api_prompt_catalog():
+    """提示词工坊的口味与选项。独立分组用，不参与出图链路。"""
+    return JSONResponse(prompt_studio.catalog())
+
+
+@app.post("/api/prompt/build")
+async def api_prompt_build(body: PromptBuildBody):
+    """按口味拼中英提示词。纯字符串组装，不联网、不占用号池。"""
+    try:
+        res = prompt_studio.build(body.model_dump())
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": f"{type(e).__name__}: {e}"}, status_code=200)
+    return JSONResponse(res)
+
+
+@app.post("/api/prompt/batch")
+async def api_prompt_batch(body: PromptBuildBody):
+    """一次拼 N 条（按口味顺序往后取），给多图批量出图用。"""
+    try:
+        res = prompt_studio.build_batch(body.model_dump())
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": f"{type(e).__name__}: {e}"}, status_code=200)
+    return JSONResponse(res)
 
 
 @app.get("/api/catalog")

@@ -167,7 +167,10 @@
   .rail-gap{flex:1}
   .rail-bottom{width:100%;border-top:1px solid var(--line);padding-top:8px;margin-top:6px;
     display:flex;flex-direction:column;align-items:center}
-  .page[hidden]{display:none}
+  /* 分组切页靠 hidden，这条必须是最终裁决：任何一个 .page 上写了裸 display
+     （比如 #pagePrompt{display:flex}，ID 权重 1,0,0）都会把 hidden 压死，
+     切到别的分组时整页残留、叠在人家旁边（2026-11-29 用户实锤）。 */
+  .page[hidden]{display:none!important}
   .rail-page-h{display:none}
   /* 文案页左右分栏：左草稿箱常驻，右内容工坊直接编辑，点草稿就地载入右侧。
      整页等高贴底：两栏共用同一份高度，各自内部滚动，别让一边到底一边留白。 */
@@ -254,6 +257,199 @@
   /* 弹窗模式的 660px 高度上限在整页会留下大块空白，整页时撑满剩余高度 */
   #configDlg.pool-only #tabPool{flex:1 1 auto;height:auto}
 
+  /* ===== 提示词工坊（独立分组，不碰出图状态）=====
+     整页两栏：左参数、右结果。窄屏堆成一列，不出现贯穿全框的横向滚动。
+     两栏 align-items:stretch + 右卡 flex 列，结果区自己吃掉剩余高度，
+     1280x700 这类矮窗口也不会在右下半张留一块空地。 */
+  main.full-page #pagePrompt{height:calc(100vh - var(--hot-top,69px))}
+  /* 页面做成一列 flex，网格吃掉剩余高度：卡片只按内容长的话，
+     大屏下半张就是白板，用户会问「为什么不铺满」。
+     坑（2026-11-29 实锤）：display 不能直接写在 #pagePrompt 上。navTo 靠
+     hidden 属性切页，UA 的 [hidden]{display:none} 特异性 (0,1,0) 打不过 ID
+     选择器 (1,0,0)，结果切到多图分组后工坊照样显示，浮在右侧把英文提示词
+     挤成竖条。只给「没被隐藏」的态挂 flex 才能让 hidden 真正生效。 */
+  #pagePrompt{padding:12px 14px 16px;overflow:auto;min-height:0}
+  #pagePrompt:not([hidden]){display:flex;flex-direction:column}
+  /* 第三栏宽度与多图分组右栏完全一致（main 的 440px）：
+     预览是同一套手机壳，窄了就不像手机，也和别处的预览对不上。
+     中间区间不放宽参数栏，宁肯参数栏先瘦下来，预览保持 440。 */
+  .pg-wrap{display:grid;grid-template-columns:372px minmax(0,1fr) 440px;gap:14px;align-items:stretch;
+    flex:1 1 auto;min-height:0}
+  @media (max-width:1320px){.pg-wrap{grid-template-columns:344px minmax(0,1fr) 440px}}
+  @media (max-width:1240px){
+    .pg-wrap{grid-template-columns:1fr}
+    /* 单列后没有剩余高度可分配，手机壳得自己定形，否则被挤成一条 */
+    .pg-card.prev{max-height:none;overflow:visible}
+    .pg-pv{flex:0 0 auto}
+    .pg-phone{max-width:440px;margin:0 auto}
+    /* 单列时卡片整宽，下载行跟着拉宽会跟 440 的手机壳脱节：与手机壳同宽居中 */
+    .pg-dl{max-width:440px;margin:9px auto 0}
+    .pg-cover{flex:0 0 auto;aspect-ratio:2/3;min-height:0}
+  }
+  .pg-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:12px 13px;box-shadow:var(--shadow);min-width:0;
+    display:flex;flex-direction:column}
+  .pg-h{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;flex-wrap:wrap}
+  .pg-h h3{margin:0;font-size:14.5px;color:var(--ink);font-weight:700}
+  .pg-h span{font-size:11.5px;color:var(--ink-3)}
+  .pg-lab{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--ink-2);
+    margin:6px 0 4px;font-weight:600}
+  .pg-lab i{font-style:normal;font-size:11px;color:var(--ink-3);font-weight:400}
+  /* 主题/系列都用下拉：14 个主题铺成标签墙会在 372px 宽里折四行还被切半截 */
+  .pg-sel{font:inherit;font-size:12.5px;padding:5px 8px;background:var(--s0);color:var(--ink);
+    border:1px solid var(--line);border-radius:10px;cursor:pointer;width:100%}
+  /* 批量预告条：主题下拉只能选一个，选 3 种时用户看不出会出哪三个，
+     这里把「从起点往后连出的 N 个主题」摊平摆出来，chip 可点换起点。
+     单行横向滚，不吃左卡高度（左卡高 627px 时会溢出） */
+  .pg-plan{display:flex;align-items:center;gap:5px;margin-top:3px;min-height:20px;
+    overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none}
+  .pg-plan::-webkit-scrollbar{display:none}
+  .pg-plan:empty{display:none}
+  /* 一次出到 7–8 种时一行放不下（约溢出 300px）。滚动条是隐藏的，
+     右侧给个渐隐，别让人以为只有三个 */
+  .pg-plan.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);
+    mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+  .pg-plan-t{flex:0 0 auto;font-size:11px;color:var(--ink-3)}
+  .pg-plan-c{flex:0 0 auto;font-size:11px;padding:2px 8px;border-radius:999px;
+    background:var(--s1);border:1px solid var(--line);color:var(--ink-2);cursor:pointer;transition:.12s}
+  .pg-plan-c:hover{border-color:var(--line-strong);color:var(--ink)}
+  .pg-plan-c.on{background:var(--accent-ink);border-color:var(--accent-ink);
+    color:var(--on-accent);font-weight:600}
+  .pg-plan-c.mute{border-style:dashed;color:var(--ink-3);cursor:default}
+  .pg-seg{display:flex;gap:6px;flex-wrap:wrap}
+  .pg-seg button{font:inherit;font-size:12px;font-weight:500;flex:1 1 0;min-width:88px;
+    padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--s1);
+    color:var(--ink-2);cursor:pointer;transition:.12s}
+  .pg-seg button:hover{border-color:var(--line-strong);color:var(--ink)}
+  .pg-seg button.on{background:var(--accent-ink);border-color:var(--accent-ink);
+    color:var(--on-accent);font-weight:600}
+  .pg-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  /* 构图 / 色调 / 人物三组竖排并成一行：三行横排会把「生成」按钮顶到卡片视口外 */
+  .pg-tri{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px}
+  .pg-tri > div{min-width:0}
+  .pg-tri .pg-lab{margin:0 0 4px}
+  .pg-seg.vert{flex-direction:column;gap:4px}
+  .pg-seg.vert button{flex:0 0 auto;min-width:0;font-size:11.5px;padding:4px 6px}
+  .pg-f{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--ink-3);min-width:0}
+  .pg-f input{font-size:12px;padding:4px 8px;background:var(--s0);min-width:0}
+  /* 左栏比视口高时卡片内部滚，「生成」那行粘在底部，任何窗口高度都点得到 */
+  .pg-card.left{max-height:calc(100vh - var(--hot-top,69px) - 28px);overflow:auto}
+  /* 左卡被右卡拉高后，生成本身在底部：margin-top:auto 把它推到底，
+     内容超出时可算成 0，再配 sticky 保证滚动时也点得到 */
+  .pg-gen{display:flex;align-items:flex-end;gap:8px;margin-top:auto;
+    position:sticky;bottom:-1px;background:var(--panel);padding:9px 0 2px;z-index:2}
+  .pg-count{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--ink-3);
+    flex:0 0 76px}
+  .pg-count select{font:inherit;font-size:12px;padding:5px 6px;background:var(--s0);
+    color:var(--ink);border:1px solid var(--line);border-radius:9px;cursor:pointer}
+  .pg-gen .btn{flex:1 1 auto}
+  /* ---- 右栏结果列表 ---- */
+  .pg-card.right{max-height:calc(100vh - var(--hot-top,69px) - 28px)}
+  .pg-res{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;
+    gap:9px;padding:0 2px 4px 0}
+  /* 空态不是一行灰字：结果区被撑满后，这里给个三步引导，空白不空 */
+  .pg-empty{color:var(--ink-3);font-size:12.5px;line-height:1.75;padding:16px 4px}
+  .pg-empty b{display:block;font-size:13px;color:var(--ink-2);margin-bottom:8px;font-weight:600}
+  .pg-empty ol{margin:0;padding-left:18px}
+  .pg-empty li{margin-bottom:5px}
+  /* 多条时每条按内容高度、不参与收缩：一收缩正文就被 overflow 裁掉半截 */
+  .pg-item{background:var(--s1);border:1px solid var(--line);border-radius:12px;
+    display:flex;flex-direction:column;min-height:0;overflow:hidden;flex:0 0 auto}
+  .pg-res.single .pg-item{flex:1 1 auto}
+  .pg-item-h{display:flex;align-items:center;gap:7px;padding:6px 10px;
+    border-bottom:1px solid var(--line);background:var(--s0);min-width:0}
+  .pg-n{font-size:11px;font-weight:700;color:var(--on-accent);background:var(--accent-ink);
+    border-radius:6px;padding:1px 6px;flex:0 0 auto}
+  .pg-item-h b{font-size:12.5px;color:var(--ink);font-weight:600;flex:0 1 auto;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pg-item-m{font-size:11px;color:var(--ink-3);flex:1 1 auto;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pg-mini{font:inherit;font-size:11px;padding:2px 8px;border-radius:7px;
+    border:1px solid var(--line);background:var(--s1);color:var(--ink-2);
+    cursor:pointer;flex:0 0 auto;transition:.12s}
+  .pg-mini:hover{border-color:var(--line-strong);color:var(--ink)}
+  /* 收起态按「6 行 + 上下内边距」精确取高：line-clamp 在 pre-wrap 上不生效，
+     max-height 用视口比例又会切在行中间露半行字，只有按行高算才是整行 */
+  /* padding-bottom 必须为 0：max-height 含 padding 时，底部那 9px 会把第 7 行
+     露出半截。去掉底部内边距，容器边界正好压在整行底部 */
+  .pg-item-b{margin:0;padding:9px 11px 0;white-space:pre-wrap;word-break:break-word;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;color:var(--ink);min-height:0;overflow:hidden;
+    max-height:calc(1.55em * 6 + 9px)}
+  .pg-item.open .pg-item-b{padding-bottom:9px;max-height:none;overflow:visible}
+  .pg-res.single .pg-item-b{flex:1 1 auto;padding-bottom:9px;max-height:none;overflow:auto}
+  .pg-out{white-space:pre-wrap;word-break:break-word;margin:0;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;
+    background:var(--s1);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;color:var(--ink);max-height:42vh;overflow:auto}
+  .pg-out.empty{color:var(--ink-3);font-family:inherit;font-size:12.5px}
+  .pg-warns{display:flex;flex-direction:column;gap:5px;margin-top:9px}
+  .pg-warns:empty{display:none}
+  .pg-warn{font-size:11.5px;border-radius:9px;padding:5px 9px;background:var(--warn-bg);
+    color:var(--warn-ink);border:1px solid var(--bd-warn)}
+  .pg-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .pg-acts .btn{flex:0 1 auto}
+  /* 出图按钮的工作态：转圈 + 轻微呼吸，点下去立刻有反馈，别让人怀疑没点上 */
+  #pgGen.loading::before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;
+    vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;
+    border-radius:50%;animation:iwSpin .68s linear infinite}
+  /* 工作态不许被 .btn:disabled 的 opacity:.55 洗白：渐变和字都要还在 */
+  #pgGen.loading:disabled{opacity:1;cursor:progress}
+  #pgGen.loading{animation:pgBreathe 1.6s ease-in-out infinite}
+  @keyframes pgBreathe{0%,100%{transform:scale(1)}50%{transform:scale(.975)}}
+  .pg-more{margin-top:11px}
+  .pg-more summary{cursor:pointer;font-size:12px;color:var(--ink-2);font-weight:600}
+  .pg-more .pg-out{margin-top:7px;max-height:26vh}
+  .pg-meta{font-size:11.5px;color:var(--ink-3);margin-left:auto}
+  /* ---- 第三栏：排版预览（手机壳） ----
+     高度全部靠 flex 分配，不要写死像素：1280x700 时可用高只有 ~600，
+     固定高度会把图挤出可视区。 */
+  .pg-card.prev{max-height:calc(100vh - var(--hot-top,69px) - 28px);overflow:hidden}
+  .pg-pv{flex:1 1 auto;min-height:0;display:flex;margin-top:7px}
+  .pg-phone{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;width:100%;
+    border-radius:18px;border:5px solid var(--line);background:var(--s0);
+    box-shadow:0 12px 26px rgba(80,60,160,.12);overflow:hidden}
+  .pg-phone-bar{flex:0 0 auto;height:22px;display:flex;align-items:center;justify-content:center;
+    font-size:10px;color:var(--ink-3);background:var(--s0)}
+  .pg-phone-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+    padding:0 9px 10px;overflow-y:auto}
+  .pg-phone-body::-webkit-scrollbar{width:5px}
+  .pg-phone-body::-webkit-scrollbar-thumb{background:var(--s2);border-radius:3px}
+  .pg-cover{flex:1 1 auto;min-height:110px;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:8px;font-size:11.5px;line-height:1.6;color:var(--ink-3);
+    background:var(--s1);border:1px dashed var(--line);border-radius:10px;overflow:hidden}
+  .pg-cover.has{border-style:solid;padding:0;background:var(--s1)}
+  /* 空着的时候只留一个比例标记，不写「点这里」「还没出图」这类废话 */
+  .pg-cover:empty::after{content:"2 : 3";font-size:11px;letter-spacing:.1em;color:var(--ink-3);opacity:.5}
+  .pg-cover img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
+  .pg-pv-nav{display:none;align-items:center;justify-content:center;gap:10px;margin-top:6px;flex:0 0 auto}
+  .pg-pv-nav.show{display:flex}
+  .pg-pv-nav button{width:24px;height:24px;padding:0;border-radius:50%;border:1px solid var(--line);
+    background:var(--s0);color:var(--ink-2);font-size:14px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center}
+  .pg-pv-nav button:hover:not(:disabled){border-color:var(--line-strong);color:var(--ink)}
+  .pg-pv-nav button:disabled{cursor:default;opacity:.45}
+  .pg-pv-count{font-size:11px;color:var(--ink-3);min-width:38px;text-align:center}
+  .pg-pv-title{margin:8px 0 3px;font-size:12.5px;color:var(--ink);font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pg-pv-body{margin:0;font-size:11px;color:var(--ink-3);line-height:1.55;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pg-pv-tip{margin-top:6px;font-size:11px;color:var(--ink-3);text-align:center;flex:0 0 auto}
+  /* 下载行照抄多图页 .dl-row（flex + 等分 + 禁用变灰），只把外边距收贴卡片边 */
+  .pg-dl{margin:9px 0 0}
+
+  /* 窄屏堆成一列：两栏都不限高，让页面整体滚，别在卡片里再套一层滚动条。
+     必须放在本段最后，否则同优先级的 .pg-card.left / .pg-item-b 会把它盖回去。 */
+  @media (max-width:1240px){
+    /* 同样要挂 :not([hidden])，否则窄屏下 hidden 也压不住 ID 选择器 */
+    #pagePrompt:not([hidden]){display:block}
+    .pg-wrap{display:grid;grid-template-columns:1fr}
+    .pg-card.left,.pg-card.right{max-height:none}
+    .pg-gen{position:static}
+    .pg-res{min-height:220px;overflow:visible}
+    .pg-item-b{max-height:calc(1.55em * 10 + 9px)}
+  }
+
   @media (max-width:1180px){main{grid-template-columns:minmax(0,1fr)}
     /* 与 main:not(.single-mode) aside.panel.right 的 sticky 规则同特异性，窄屏才能真正退回文档流 */
     main:not(.single-mode) aside.panel.right,main.single-mode aside.panel.right{
@@ -299,6 +495,9 @@
   @keyframes iwSpin{to{transform:rotate(360deg)}}
   /* 文案页页头只留「一键清空 + 号池」：出图按钮和更多菜单在文案页没有意义 */
   .head-acts.copy-mode > :not(#resetAll):not(.pool-chip){display:none}
+  /* 提示词页的页头只留三样：一键清空 / 停止生图 / 号池。两个按钮都只作用于本页，
+     不许跨到单图 · 多图 · 文案页去（用户 2026-11-30 明确） */
+  .head-acts.prompt-mode > :not(#resetAll):not(#stopGen):not(.pool-chip){display:none}
   /* 多图页左侧已有历史 / 监控 / 号池分组，页头「更多功能」不再重复露入口 */
   .head-acts.multi-mode #moreMenu{display:none}
   /* 拆成分镜旁的标题编号开关：默认勾选，保持标题带 01 02 前缀的原有行为 */
@@ -1609,6 +1808,7 @@
   <button class="rail-item" type="button" data-nav="hot" title="热榜"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l1.9 5.4L19 9.3l-5.1 1.9L12 16.6l-1.9-5.4L5 9.3l5.1-1.9L12 2z"/><path d="M18.5 15l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8.8-2.3z"/></svg><span>热榜</span></button>
   <button class="rail-item" type="button" data-nav="copy" title="文案"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 12h6M10 16h6"/></svg><span>文案</span></button>
   <button class="rail-item" type="button" data-nav="multi" title="多图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>多图</span></button>
+  <button class="rail-item" type="button" data-nav="prompt" title="提示词"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.6-1.2L19 8.4a2 2 0 0 0 0-2.8l-.6-.6a2 2 0 0 0-2.8 0L5.2 15.4 4 20z"/><path d="M14.6 7.4l2 2"/><path d="M18.4 15.6l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z"/></svg><span>提示词</span></button>
   <button class="rail-item" type="button" data-nav="monitor" title="监控"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v12H3z"/><path d="M8 20h8M12 16v4"/></svg><span>监控</span></button>
   <button class="rail-item" type="button" data-nav="history" title="历史"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6"/><path d="M4 4v5h5M12 8v5l3 2"/></svg><span>历史</span></button>
   <button class="rail-item" type="button" data-nav="pool" title="号池"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span>号池</span></button>
@@ -1649,10 +1849,10 @@
   <div class="head-acts">
     <span class="status-marquee" id="imageStatusWrap" title=""><span class="status-track" id="imageStatusTrack"><span class="status" id="imageStatus"></span><span class="msep">　　</span><span class="status status-dup" id="imageStatusDup"></span><span class="msep">　　</span></span></span>
     <button class="btn ghost mini" id="resetAll" type="button"
-      title="清空当前页内容：单图清关键字和单图结果，文案清右侧内容工坊，多图清选题正文分镜和多图结果；四张选型卡（图型/风格/主题色/参考图）一起清掉，其他分组内容不动">一键清空</button>
+      title="清空当前页内容：单图清关键字和单图结果，文案清右侧内容工坊，多图清选题正文分镜和多图结果，提示词页清本页拼好的提示词与预览；四张选型卡（图型/风格/主题色/参考图）一起清掉，其他分组内容不动">一键清空</button>
     <button class="btn" id="composeAll" type="button">生成提示词</button>
     <button class="btn primary" id="genImage" type="button">批量出图</button>
-    <button class="btn stop" id="stopGen" type="button" title="停止当前正在出图与排队中的任务" disabled>停止生图</button>
+    <button class="btn stop" id="stopGen" type="button" title="停止本页正在出图与排队中的任务；提示词页只停本页提交的那批" disabled>停止生图</button>
     <span class="ha-sep"></span>
     <div class="dropdown" id="moreMenu">
       <button class="btn ghost mini" id="moreToggle" type="button" aria-haspopup="true" aria-expanded="false">更多功能 <span class="caret">▾</span></button>
@@ -1956,7 +2156,7 @@
       <span class="tag" id="groupTag"></span>
       <span class="spacer"></span>
       <button class="btn ghost mini" id="copyAll" type="button">复制全部</button>
-      <button class="btn ghost mini" id="importItems" type="button">粘贴清单</button>
+      <button class="btn ghost mini" id="importItems" type="button">导入分镜</button>
       <button class="btn ghost mini" id="importPromptOuter" type="button" title="粘贴现成提示词，一段一条，标题正文留空直接生图">导入提示词</button>
       <button class="btn ghost mini" id="addItem" type="button">＋ 加一条</button>
     </div>
@@ -2005,7 +2205,7 @@
 <dialog id="importDlg">
   <div class="inner">
     <h3 id="importTitle">批量导入分镜</h3>
-    <p class="hint" id="importHint" style="margin:2px 0 8px">整段贴进来即可。每条以 <b>01｜先存后花</b> 开头，下一行写正文，遇到下一个编号自动断开。识别出几张就生成几张图。<br>贴的是现成提示词？点工具条的「<b>导入提示词</b>」。</p>
+    <p class="hint" id="importHint" style="margin:2px 0 8px">整段贴进来即可，参照下面的格式。识别出几张就生成几张图。贴的是现成提示词？点工具条的「<b>导入提示词</b>」。</p>
     <textarea id="importText" rows="12" placeholder="01｜先存后花&#10;工资到账的第一件事，不是看余额，是先转走一笔到不绑任何支付工具的账户。&#10;02｜拿铁因子&#10;每天一杯奶茶、一个会员、一次顺手的小额支付，一年能悄悄流走五位数。"></textarea>
     <div class="row" style="margin-top:10px">
       <span class="hint" id="importCount" style="margin:0">粘贴后自动识别</span>
@@ -4368,8 +4568,8 @@ function openImport(mode){
   if (importPh0 === null) importPh0 = $('#importText').getAttribute('placeholder');
   $('#importTitle').textContent = prompts ? '导入提示词' : '批量导入分镜';
   $('#importHint').innerHTML = prompts
-    ? '把别处复制来的现成提示词整段贴进来。<b>一段一条</b>，多条之间用空行或 <b>---</b> 分隔；markdown 代码围栏会自动剥掉。<br>导入后标题和正文保持空白，提示词原样用于出图，不会被重新拼装。'
-    : '整段贴进来即可。每条以 <b>01｜先存后花</b> 开头，下一行写正文，遇到下一个编号自动断开。识别出几张就生成几张图。<br>贴的是现成提示词？点工具条的「<b>导入提示词</b>」。';
+    ? '把别处复制来的现成提示词整段贴进来。<b>一段一条</b>，多条之间用空行或 <b>---</b> 分隔；markdown 代码围栏会自动剥掉。导入的提示词没有标题，直接点击「批量出图」即可。'
+    : '整段贴进来即可，参照下面的格式。识别出几张就生成几张图。贴的是现成提示词？点工具条的「<b>导入提示词</b>」。';
   $('#importOk').textContent = prompts ? '导入提示词' : '导入';
   $('#importText').placeholder = prompts ? '把复制来的提示词整段贴进来，一段一条…' : importPh0;
   $('#importText').value = '';
@@ -4503,6 +4703,7 @@ function renderView(i){
   if (!r) return;
   const n = VIEW.list.length;
   const hist = VIEW.kind === 'history';
+  const prompt = VIEW.kind === 'prompt';
   const src = hist ? r.image_url : (r.url || r.preview);
   const img = $('#viewImg');
   if (img.getAttribute('src') !== src){
@@ -4519,7 +4720,8 @@ function renderView(i){
   $('#viewPrev').hidden = n < 2;
   $('#viewNext').hidden = n < 2;
   // 工作台侧的缩略条跟着走：关掉大图后停在你最后看的那张
-  if (!hist){ setCurIndex(VIEW.i); selectResult(VIEW.i); }
+  if (VIEW.kind === 'result'){ setCurIndex(VIEW.i); selectResult(VIEW.i); }
+  else if (prompt && VIEW.onStep) VIEW.onStep(VIEW.i);
 }
 
 function stepView(d){
@@ -4532,6 +4734,7 @@ function openViewer(){
   const list = rs.filter(r=>r && (r.url || r.preview));
   if (!list.length){ toast('还没有可预览的图片'); return; }
   VIEW.kind = 'result';
+  VIEW.onStep = null;
   VIEW.list = list;
   VIEW.i = Math.max(0, list.indexOf(rs[curIndex()]));
   const dlg = $('#viewDlg');
@@ -4539,6 +4742,20 @@ function openViewer(){
   resetZoom();
   renderView(VIEW.i);
 }
+
+/* 提示词工坊的点图：同一个大图查看器，只是看的是工坊自己那批图。
+   onStep 用来把大图翻页同步回右栏的小预览（用户 2026-11-30：别再用浏览器新标签打开） */
+window.openViewerFor = function(list, idx, onStep){
+  const dlg = $('#viewDlg');
+  if (!dlg) return;
+  VIEW.kind = 'prompt';
+  VIEW.onStep = onStep || null;
+  VIEW.list = list || [];
+  VIEW.i = Math.max(0, Math.min(idx | 0, (VIEW.list.length || 1) - 1));
+  if (!dlg.open) dlg.showModal();
+  resetZoom();
+  renderView(VIEW.i);
+};
 
 /* 同一时间只允许一个批次在等图：手动点「批量出图」和刷新后的自动续接互斥 */
 let _batchRunning = false;
@@ -4943,7 +5160,8 @@ async function refreshPool(){
     const mode = (d.pool && d.pool.mode) || (d.accounts.some(a=>a.env_id) ? 'pool' : 'single');
     const run = (d.running || []).length;
     const _sg2 = $('#stopGen');
-    if (_sg2) _sg2.disabled = !(run || d.queued || _batchRunning);
+    /* 提示词页的「停止生图」只认本页那批 job，别被别的分组的全局在跑数拉亮 */
+    if (_sg2 && window.currentNav !== 'prompt') _sg2.disabled = !(run || d.queued || _batchRunning);
     if (mode === 'single'){
       const online = !!(d.pool && d.pool.online);
       const name = (d.pool && d.pool.name) || '接口';
@@ -6972,6 +7190,7 @@ function openHistoryView(rec, siblings){
   const list = (siblings && siblings.length ? siblings : [rec]).filter(r=>r && r.image_url);
   const at = list.findIndex(r=>r.id === rec.id);
   VIEW.kind = 'history';
+  VIEW.onStep = null;
   VIEW.list = list.length ? list : [rec];
   VIEW.i = at < 0 ? 0 : at;
   const dlg = $('#viewDlg');
@@ -7932,6 +8151,7 @@ document.addEventListener('paste', e=>{
   }
 });
 $('#resetAll').onclick = ()=>{
+  if (window.currentNav === 'prompt'){ if (window.iwPromptReset) window.iwPromptReset(); return; }
   if (window.currentNav === 'copy') return resetCopyOnly();
   if (window.currentNav === 'single') return resetSingle();
   return resetMulti();
@@ -8412,7 +8632,12 @@ $('#draftNew').onclick = ()=>{
 };
 
 $('#openMonitor').onclick = ()=> navTo('monitor');
-$('#stopGen').onclick = stopBatchJobs;   // 多图停止只停本批 job；监控里才是全局停
+/* 页头「停止生图」按页分流：提示词页只停工坊自己提交的那批 job，
+   多图页只停本批，监控里才是全局停（2026-11-30） */
+$('#stopGen').onclick = ()=>{
+  if (window.currentNav === 'prompt' && window.iwPromptStop) return window.iwPromptStop();
+  return stopBatchJobs();
+};
 $('#monStop').onclick = stopAllJobs;
 $('#monClose').onclick = closeMonitor;
 $('#monitorDlg').addEventListener('close', ()=>{ clearTimeout(monTimer); monTimer = null; });
@@ -9899,7 +10124,7 @@ setInterval(refreshPool, 10000);
   window.addEventListener('resize', fitHot);
 
   const P = {};
-  ['hot','copy','single','multi','history','monitor','pool'].forEach(k=>{
+  ['hot','copy','single','multi','prompt','history','monitor','pool'].forEach(k=>{
     const e = document.createElement('div');
     e.className = 'page'; e.id = 'page' + k[0].toUpperCase() + k.slice(1); e.hidden = true;
     main.insertBefore(e, aside);
@@ -10017,15 +10242,16 @@ setInterval(refreshPool, 10000);
     const work = (name === 'single' || name === 'multi');
     if (aside) aside.hidden = !work;
     if (headActs){
-      headActs.style.display = (work || name === 'copy') ? '' : 'none';
+      headActs.style.display = (work || name === 'copy' || name === 'prompt') ? '' : 'none';
       headActs.classList.toggle('single-mode', name === 'single');
       headActs.classList.toggle('copy-mode', name === 'copy');
       headActs.classList.toggle('multi-mode', name === 'multi');
+      headActs.classList.toggle('prompt-mode', name === 'prompt');
     }
     main.classList.toggle('solo', !work);
     main.classList.toggle('single-mode', name === 'single');
     main.classList.toggle('hot-full', name === 'hot');
-    main.classList.toggle('full-page', name === 'history' || name === 'monitor' || name === 'pool');
+    main.classList.toggle('full-page', name === 'history' || name === 'monitor' || name === 'pool' || name === 'prompt');
     fitHot();   // 文案页整页高度按页头实测值算，两栏才能贴着窗口底
     document.querySelectorAll('.rail-item').forEach(b=>{
       const on = b.dataset.nav === name && b.id !== 'railSetting';
@@ -10033,6 +10259,10 @@ setInterval(refreshPool, 10000);
     });
     window.currentNav = name;
     if (name in DLG && !mounted[name]) mountDlg(name);
+    /* 提示词工坊：内容按需渲染，第一次进分组才建 DOM + 拉主题表；不参与出图链路 */
+    if (name === 'prompt' && window.iwPromptInit) window.iwPromptInit();
+    if (name === 'prompt' && window.iwPromptSync) window.iwPromptSync();   // 页头「停止生图」跟着本页状态走
+    else if (window.iwPromptSync) refreshPool();   // 离开提示词页：把「停止生图」交回全局状态
     if (name === 'copy' && window.openDrafts) openDrafts();   // 常驻草稿箱：进文案页就拉最新列表
     if (work){
       if (window.syncRatioUi) syncRatioUi();
@@ -10225,5 +10455,845 @@ setInterval(refreshPool, 10000);
 })();
 </script>
 
+<template id="tplPrompt">
+  <div class="pg-wrap">
+    <section class="pg-card left">
+      <div class="pg-h"><h3>提示词工坊</h3></div>
+      <div class="pg-lab">系列 <i>风格模板，换系列主题跟着变</i></div>
+      <select id="pgSeries" class="pg-sel" aria-label="系列"></select>
+      <div class="pg-lab">主题 <i id="pgFlavorHint">选一个，参数自动带出</i></div>
+      <select id="pgFlavors" class="pg-sel" aria-label="主题"></select>
+      <div class="pg-plan" id="pgPlan" aria-live="polite"></div>
+      <div class="pg-tri">
+        <div><div class="pg-lab">构图</div><div class="pg-seg vert" id="pgShot"></div></div>
+        <div><div class="pg-lab">色调</div><div class="pg-seg vert" id="pgTone"></div></div>
+        <div><div class="pg-lab">人物</div><div class="pg-seg vert" id="pgGender"></div></div>
+      </div>
+      <div class="pg-lab">可改参数 <i>留空用默认，改哪个只影响哪个</i></div>
+      <div class="pg-row">
+        <label class="pg-f">主题英文名<input id="pgFood" placeholder="Strawberry Cake" autocomplete="off"></label>
+        <label class="pg-f">背景泡泡字<input id="pgTitle" placeholder="STRAWBERRY CAKE" autocomplete="off"></label>
+      </div>
+      <div class="pg-row" style="margin-top:6px">
+        <label class="pg-f">主色 2–3 个<input id="pgColors" placeholder="Pink,Red" autocomplete="off"></label>
+        <label class="pg-f">耳机 / 配饰<input id="pgPhones" placeholder="strawberry headphones" autocomplete="off"></label>
+      </div>
+      <div class="pg-row" style="margin-top:4px">
+        <label class="pg-f">发色发型<input id="pgHair" placeholder="pink twin-tails" autocomplete="off"></label>
+        <label class="pg-f">发饰<input id="pgHairpins" placeholder="strawberry-shaped hairpins" autocomplete="off"></label>
+      </div>
+      <div class="pg-gen">
+        <label class="pg-count" title="1 种出单条；选 N 就从当前主题往后连出 N 个不同主题">
+          一次出<select id="pgCount" aria-label="生成种类数"></select></label>
+        <button class="btn primary" id="pgBuild" type="button">生成提示词</button>
+      </div>
+    </section>
+
+    <section class="pg-card right">
+      <div class="pg-h"><h3 id="pgOutTitle">英文提示词</h3><span class="pg-meta" id="pgMeta"></span></div>
+      <div class="pg-res" id="pgRes">
+        <div class="pg-empty">
+          <b>三步出提示词</b>
+          <ol>
+            <li>左栏选系列和主题，参数会自动带出</li>
+            <li>要改就改下面六个字段，不改直接跳过</li>
+            <li>张数选 1 只出当前主题；选 N 就从当前主题往后连出 N 个不同主题</li>
+          </ol>
+        </div>
+      </div>
+      <div class="pg-warns" id="pgWarns"></div>
+      <div class="pg-acts">
+        <button class="btn primary" id="pgGen" type="button" disabled>生成图片</button>
+        <button class="btn ghost" id="pgStop" type="button" hidden>停止</button>
+        <button class="btn ghost" id="pgCopyEn" type="button" disabled>复制英文</button>
+        <button class="btn ghost" id="pgCopyZh" type="button" disabled>复制中文骨架</button>
+      </div>
+      <details class="pg-more">
+        <summary>中文骨架（自己核对变量用，不出图）</summary>
+        <div class="pg-out empty" id="pgZh">还没有内容。</div>
+      </details>
+    </section>
+
+    <aside class="pg-card prev">
+      <div class="pg-h"><h3>排版预览</h3><span id="pgPvMeta"></span></div>
+      <div class="pg-pv">
+        <div class="pg-phone">
+          <div class="pg-phone-bar">图文 · 预览</div>
+          <div class="pg-phone-body">
+            <div class="pg-cover" id="pgCover"></div>
+            <div class="pg-pv-nav" id="pgPvNav">
+              <button id="pgPvPrev" type="button" title="上一张">‹</button>
+              <span class="pg-pv-count" id="pgPvCount"></span>
+              <button id="pgPvNext" type="button" title="下一张">›</button>
+            </div>
+            <h4 class="pg-pv-title" id="pgPvTitle"></h4>
+            <p class="pg-pv-body" id="pgPvBody"></p>
+          </div>
+        </div>
+      </div>
+      <!-- 与多图分组右栏同一套：.dl-row + btn ghost 等分，两个按钮一模一样 -->
+      <div class="dl-row pg-dl" id="pgDlRow">
+        <a class="btn ghost" id="pgDownload" download disabled
+           style="text-align:center;text-decoration:none">下载当前图片</a>
+        <button class="btn ghost" id="pgDownloadAll" type="button" disabled
+                title="把这批出图成功的图片按展示顺序打成一个 zip">下载全部图片</button>
+      </div>
+      <div class="pg-pv-tip">预览是压缩图 · 点图看原图</div>
+    </aside>
+  </div>
+</template>
+<script>
+/* 提示词工坊：独立分组。拼提示词走 /api/prompt/*；点「生成图片」直接提交
+   /api/generate 并自己轮询渲染，不读写多图页的 state，也不占它的清单。
+   暴露 window.iwPromptInit 给导航调用；DOM 第一次进入分组时才建。 */
+(function(){
+  'use strict';
+  var S = {cat:null, sid:'', cur:'', shot:'full', tone:'pop', gender:'',
+           genderTouched:false, count:1, items:[], busy:false, gen:false,
+           out:[], pvIdx:0, jobs:[], stopping:false};
+  var READY = false;
+
+  function el(id){ return document.getElementById(id); }
+  function val(id){ var e = el(id); return e ? e.value.trim() : ''; }
+  function say(msg){ if (typeof window.toast === 'function') window.toast(msg); }
+
+  function curSeries(){
+    if (!S.cat) return null;
+    var list = S.cat.series || [];
+    for (var i = 0; i < list.length; i++){ if (list[i].id === S.sid) return list[i]; }
+    return list[0] || null;
+  }
+
+  function seg(box, items, key, fn){
+    if (!box) return;
+    box.innerHTML = '';
+    (items || []).forEach(function(it){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = (S[key] === it.id ? 'on' : '');
+      b.textContent = it.name;
+      if (it.hint) b.title = it.hint;
+      b.onclick = function(){ S[key] = it.id; fn(it); seg(box, items, key, fn); };
+      box.appendChild(b);
+    });
+  }
+
+  function paintSeries(){
+    var sel = el('pgSeries'); if (!sel || !S.cat) return;
+    sel.innerHTML = '';
+    (S.cat.series || []).forEach(function(x){
+      var o = document.createElement('option');
+      o.value = x.id; o.textContent = x.label || x.name;
+      sel.appendChild(o);
+    });
+    sel.value = S.sid;
+  }
+
+  function paintFlavors(){
+    var sel = el('pgFlavors'); if (!sel) return;
+    var cs = curSeries();
+    sel.innerHTML = '';
+    var blank = document.createElement('option');
+    blank.value = ''; blank.textContent = '自定义（自己填）';
+    sel.appendChild(blank);
+    ((cs && cs.flavors) || []).forEach(function(f){
+      var o = document.createElement('option');
+      o.value = f.id; o.textContent = f.zh + '  ' + (f.en || '');
+      sel.appendChild(o);
+    });
+    sel.value = S.cur || '';
+  }
+
+  function paintCount(){
+    var sel = el('pgCount'); if (!sel || !S.cat) return;
+    sel.innerHTML = '';
+    (S.cat.counts || [1]).forEach(function(n){
+      var o = document.createElement('option');
+      o.value = String(n); o.textContent = n + ' 种';
+      sel.appendChild(o);
+    });
+    sel.value = String(S.count || 1);
+  }
+
+  /* 批量语义：从当前主题往后连取 N 个不同主题（绕回开头）。
+     和 server/prompt_studio.build_batch 的取法保持一致，
+     否则预览说 A/B/C、实际出来 A/B/D，比不显示更糟。 */
+  function planList(){
+    var cs = curSeries();
+    var list = (cs && cs.flavors) || [];
+    if (!list.length || !S.cur) return [];
+    var n = Math.max(1, parseInt(S.count, 10) || 1);
+    var start = -1;
+    for (var i = 0; i < list.length; i++){
+      if (list[i].id === S.cur){ start = i; break; }
+    }
+    if (start < 0) start = 0;
+    var out = [];
+    for (var k = 0; k < n; k++) out.push(list[(start + k) % list.length]);
+    return out;
+  }
+
+  function paintFlavorHint(){
+    var h = el('pgFlavorHint'); if (!h) return;
+    var n = Math.max(1, parseInt(S.count, 10) || 1);
+    h.textContent = n > 1
+      ? ('选起点，从这往后连出 ' + n + ' 种')
+      : '选一个，参数自动带出';
+  }
+
+  /* 按钮文案统一在这里算：自定义主题即使选了多种也只会出 1 条，
+     不把按钮改成「生成 1 条」就等于骗人 */
+  function paintBuildBtn(){
+    var b = el('pgBuild'); if (!b) return;
+    var n = Math.max(1, parseInt(S.count, 10) || 1);
+    if (!S.cur && n > 1){ b.textContent = '生成 1 条（自定义）'; return; }
+    b.textContent = n > 1 ? ('生成 ' + n + ' 种') : '生成提示词';
+  }
+
+  /* 点 chip 直接换起点：不用回下拉翻，预览和参数字段一起跟着变 */
+  function paintPlan(){
+    var box = el('pgPlan'); if (!box) return;
+    paintBuildBtn();
+    box.innerHTML = '';
+    /* 先摘渐隐：切到自定义（只出 1 条）时不该带着上一轮的遮罩 */
+    box.classList.remove('more');
+    var n = Math.max(1, parseInt(S.count, 10) || 1);
+    var t = document.createElement('span');
+    t.className = 'pg-plan-t';
+
+    if (!S.cur){
+      t.textContent = n > 1 ? '自定义主题只出 1 条，要一次出多种请先选主题' : '自定义主题 · 1 条';
+      box.appendChild(t);
+      return;
+    }
+
+    var list = planList();
+    if (!list.length){ box.appendChild(t); return; }
+
+    t.textContent = n > 1 ? ('出 ' + list.length + ' 种：') : '本次出：';
+    box.appendChild(t);
+
+    list.forEach(function(f, i){
+      var c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'pg-plan-c' + (f.id === S.cur ? ' on' : '');
+      c.textContent = (n > 1 ? (i + 1) + '. ' : '') + f.zh;
+      c.title = '把起点换成「' + f.zh + '」';
+      c.onclick = function(){
+        if (f.id === S.cur) return;
+        pick(f);   /* pick 内部会重绘预告条，这里不再重复渲染 */
+      };
+      box.appendChild(c);
+    });
+
+    /* 主题总数不够 N 时会绕回来重复，说清楚，不然用户以为是 bug */
+    var cs = curSeries();
+    var total = ((cs && cs.flavors) || []).length;
+    if (n > total){
+      var more = document.createElement('span');
+      more.className = 'pg-plan-t';
+      more.textContent = '（本系列只有 ' + total + ' 个主题，会循环重复）';
+      box.appendChild(more);
+    }
+
+    /* 溢出要等这轮布局结束才量得出来，下一帧再挂渐隐 */
+    requestAnimationFrame(function(){
+      if (box.scrollWidth - box.clientWidth > 2) box.classList.add('more');
+    });
+  }
+
+  function paintGender(){
+    var box = el('pgGender');
+    var cs = curSeries();
+    if (!box || !cs) return;
+    seg(box, cs.genders || [], 'gender', function(){ S.genderTouched = true; });
+  }
+
+  function pick(f){
+    S.cur = f.id;
+    S.genderTouched = false;
+    el('pgFood').value = f.en || '';
+    el('pgTitle').value = f.title || '';
+    el('pgColors').value = (f.colors || []).map(function(c){ return c.en; }).join(',');
+    el('pgHair').value = f.hair || '';
+    el('pgHairpins').value = f.hairpins || '';
+    el('pgPhones').value = f.headphones || '';
+    S.gender = f.gender || '';
+    if (el('pgFlavors')) el('pgFlavors').value = f.id;
+    paintGender();
+    paintPlan();
+  }
+
+  function clearParams(){
+    ['pgFood','pgTitle','pgColors','pgHair','pgHairpins','pgPhones'].forEach(function(id){
+      if (el(id)) el(id).value = '';
+    });
+  }
+
+  function preset(){
+    var cs = curSeries();
+    if (!cs || !S.cur) return null;
+    var list = cs.flavors || [];
+    for (var i = 0; i < list.length; i++){ if (list[i].id === S.cur) return list[i]; }
+    return null;
+  }
+
+  function body(){
+    var p = preset();
+    var b = {series: S.sid, shot: S.shot, tone: S.tone,
+             gender: S.gender || '', gender_touched: !!S.genderTouched,
+             count: S.count || 1};
+    if (!p){
+      b.food = val('pgFood');
+      b.food_zh = val('pgFood');
+      b.title = val('pgTitle');
+      b.colors = val('pgColors');
+      b.hair = val('pgHair');
+      b.hairpins = val('pgHairpins');
+      b.headphones = val('pgPhones');
+      return b;
+    }
+    /* 只把「跟预设不一致」的字段发过去：一致时让后端走预设，
+       后端才能用预设里的中文主题名和发饰名，而不是用户输入的英文串。 */
+    b.flavor = p.id;
+    if (val('pgTitle') && val('pgTitle') !== (p.title || '')) b.title = val('pgTitle');
+    var colorsNow = val('pgColors');
+    var colorsPre = (p.colors || []).map(function(c){ return c.en; }).join(',');
+    if (colorsNow && colorsNow !== colorsPre) b.colors = colorsNow;
+    if (val('pgHair') && val('pgHair') !== (p.hair || '')) b.hair = val('pgHair');
+    if (val('pgHairpins') && val('pgHairpins') !== (p.hairpins || '')) b.hairpins = val('pgHairpins');
+    if (val('pgPhones') && val('pgPhones') !== (p.headphones || '')) b.headphones = val('pgPhones');
+    return b;
+  }
+
+  function metaOf(it){
+    return (it.colors || []).length + ' 色 · '
+      + (it.shot === 'close' ? '特写' : '全身') + ' · '
+      + (it.tone === 'pastel' ? '柔光' : '高饱和')
+      + (it.gender === 'boy' ? ' · 少年' : '');
+  }
+
+  function itemCard(it, i, multi){
+    var card = document.createElement('article');
+    card.className = 'pg-item';
+
+    var head = document.createElement('div');
+    head.className = 'pg-item-h';
+
+    var num = document.createElement('span');
+    num.className = 'pg-n'; num.textContent = String(it.seq || (i + 1));
+
+    var name = document.createElement('b');
+    name.textContent = it.name || it.food_zh || it.food || '';
+
+    var m = document.createElement('span');
+    m.className = 'pg-item-m'; m.textContent = metaOf(it);
+
+    var cbtn = document.createElement('button');
+    cbtn.type = 'button'; cbtn.className = 'pg-mini'; cbtn.textContent = '复制';
+    cbtn.onclick = function(){ copy(it.prompt, '第 ' + (i + 1) + ' 条'); };
+
+    head.appendChild(num); head.appendChild(name);
+    head.appendChild(m);
+    if (multi){
+      var tbtn = document.createElement('button');
+      tbtn.type = 'button'; tbtn.className = 'pg-mini'; tbtn.textContent = '展开';
+      tbtn.onclick = function(){
+        var on = card.classList.toggle('open');
+        tbtn.textContent = on ? '收起' : '展开';
+      };
+      head.appendChild(tbtn);
+    }
+    head.appendChild(cbtn);
+
+    var pre = document.createElement('pre');
+    pre.className = 'pg-item-b'; pre.textContent = it.prompt || '';
+
+    card.appendChild(head); card.appendChild(pre);
+    return card;
+  }
+
+  function render(items, note){
+    S.items = items || [];
+    var res = el('pgRes'), warns = el('pgWarns'), meta = el('pgMeta'), zh = el('pgZh');
+    var n = S.items.length;
+    res.classList.toggle('single', n === 1);
+    res.innerHTML = '';
+    S.items.forEach(function(it, i){ res.appendChild(itemCard(it, i, n > 1)); });
+    res.scrollTop = 0;
+
+    var first = S.items[0] || {};
+    if (n === 1){
+      meta.textContent = (first.food_zh || first.food || '') + ' · ' + metaOf(first)
+        + ' · ' + first.size;
+    } else {
+      /* 多条时把用到的主题名直接列出来：用户最想确认的就是「是不是三种不一样的」 */
+      var names = S.items.map(function(x){ return x.food_zh || x.food || ''; })
+        .filter(function(x){ return !!x; });
+      var brief = names.length > 4
+        ? (names.slice(0, 3).join(' / ') + ' 等 ' + names.length + ' 种')
+        : names.join(' / ');
+      meta.textContent = (brief || (n + ' 种')) + ' · ' + first.size;
+    }
+
+    var seen = {}, list = [];
+    if (note) list.push(note);
+    S.items.forEach(function(it){
+      (it.warnings || []).forEach(function(w){ if (!seen[w]){ seen[w] = 1; list.push(w); } });
+    });
+    warns.innerHTML = '';
+    list.forEach(function(w){
+      var d = document.createElement('div');
+      d.className = 'pg-warn'; d.textContent = w;
+      warns.appendChild(d);
+    });
+
+    zh.classList.remove('empty');
+    zh.textContent = S.items.map(function(it){ return it.prompt_zh || ''; }).join('\n\n');
+
+    el('pgGen').disabled = false;
+    el('pgCopyEn').disabled = false;
+    el('pgCopyZh').disabled = false;
+    el('pgGen').textContent = genLabel();
+    el('pgCopyEn').textContent = n > 1 ? ('复制 ' + n + ' 条英文') : '复制英文';
+    /* 换了提示词，上一批出的图就跟新文案对不上了：预览一起清掉 */
+    S.out = []; S.pvIdx = 0; paintPv();
+  }
+
+  function resetOut(){
+    S.items = [];
+    var res = el('pgRes');
+    if (!res) return;
+    res.classList.remove('single');
+    res.innerHTML = '<div class="pg-empty"><b>三步出图</b><ol>'
+      + '<li>左栏选系列和主题，参数会自动带出</li>'
+      + '<li>要改就改下面六个字段，不改直接跳过</li>'
+      + '<li>一次出 1 种出单条；选 N 种就从当前主题往后连出 N 个，再点「生成图片」直接出</li>'
+      + '</ol></div>';
+    el('pgMeta').textContent = '';
+    el('pgWarns').innerHTML = '';
+    el('pgZh').classList.add('empty');
+    el('pgZh').textContent = '还没有内容。';
+    ['pgGen','pgCopyEn','pgCopyZh'].forEach(function(id){
+      var b = el(id); if (b) b.disabled = true;
+    });
+    el('pgGen').textContent = '生成图片';
+    el('pgCopyEn').textContent = '复制英文';
+    S.out = []; S.pvIdx = 0; paintPv();
+  }
+
+  function build(){
+    if (S.busy) return;
+    var b = body();
+    if (!b.food && !b.flavor){ say('先选个主题，或填一个主题英文名'); el('pgFood').focus(); return; }
+    var n = Math.max(1, parseInt(S.count, 10) || 1);
+    var btn = el('pgBuild'); var old = btn.textContent;
+    S.busy = true;
+    btn.disabled = true;
+    btn.textContent = n > 1 ? ('拼装 ' + n + ' 种…') : '拼装中…';
+    fetch(n > 1 ? '/api/prompt/batch' : '/api/prompt/build', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(b), cache: 'no-store'
+    }).then(function(r){ return r.json(); })
+      .then(function(res){
+        if (!res || !res.ok){ say((res && res.error) || '没拼出来，检查一下参数'); return; }
+        render(res.items ? res.items : [res], res.note || '');
+      })
+      .catch(function(e){ say('接口不通：' + e.message); })
+      .finally(function(){ S.busy = false; btn.disabled = false; btn.textContent = old; });
+  }
+
+  function copy(text, label){
+    if (!text) return;
+    var done = function(){ say(label + '已复制'); };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(text, done); });
+    } else { fallback(text, done); }
+  }
+  function fallback(text, done){
+    var t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); done(); } catch (e) { say('复制失败，手动选中吧'); }
+    document.body.removeChild(t);
+  }
+
+  function joinPrompts(){
+    return S.items.map(function(it){ return it.prompt || ''; }).join('\n\n');
+  }
+  function joinZh(){
+    return S.items.map(function(it){ return it.prompt_zh || ''; }).join('\n\n');
+  }
+
+  /* 直接出图：不再绕多图分镜。工坊自己提交 job、自己轮询、自己渲染预览，
+     完全不碰多图页的 state，两个分组井水不犯河水。 */
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+  function genLabel(){
+    var n = S.items.length;
+    return n > 1 ? ('生成图片（' + n + ' 张）') : '生成图片';
+  }
+
+  function paintPv(){
+    var cover = el('pgCover'), nav = el('pgPvNav'), cnt = el('pgPvCount');
+    var title = el('pgPvTitle'), body = el('pgPvBody'), meta = el('pgPvMeta');
+    if (!cover) return;
+    var n = S.out.length;
+
+    if (!n){
+      cover.className = 'pg-cover';
+      cover.innerHTML = '';
+      /* 没点出图之前一个字都不提「生成中」：留空的框只显示 2:3 比例标记（CSS :empty::after）。
+         真正的忙碌文案只在 S.gen（正在轮询这批图）为真时出现。 */
+      cover.textContent = S.gen ? '正在出图，第一张回来就显示…' : '';
+      if (nav) nav.classList.remove('show');
+      if (cnt) cnt.textContent = '';
+      /* 标题 / 副标题空着，等第一张图回来再写字，不预先编两行占位文案 */
+      if (title) title.textContent = '';
+      if (body) body.textContent = '';
+      if (meta) meta.textContent = S.gen ? '生成中' : '';
+      paintDl();
+      return;
+    }
+
+    if (S.pvIdx >= n) S.pvIdx = n - 1;
+    if (S.pvIdx < 0) S.pvIdx = 0;
+    var cur = S.out[S.pvIdx];
+    var it = S.items[cur.seq] || {};
+
+    cover.className = 'pg-cover has';
+    cover.innerHTML = '';
+    var img = document.createElement('img');
+    img.alt = cur.topic || '生成结果';
+    img.src = cur.preview || cur.url || '';
+    img.onclick = function(){ openBig(S.pvIdx); };
+    img.onerror = function(){
+      cover.className = 'pg-cover';
+      cover.innerHTML = '';
+      cover.textContent = '这张预览没加载出来，点一下重试';
+    };
+    cover.appendChild(img);
+
+    if (nav) nav.classList.toggle('show', n > 1);
+    if (cnt) cnt.textContent = (S.pvIdx + 1) + ' / ' + n;
+    if (title) title.textContent = it.food_zh || cur.topic || '生成结果';
+    if (body) body.textContent = it.food || it.size || '';
+    if (meta) meta.textContent = n + ' 张' + (S.gen ? ' · 生成中' : ' · 已完成');
+    paintDl();
+  }
+
+  /* 点图看大图：走和多图页同一个查看器（#viewDlg），左右能翻整批，Esc 关掉；
+     不再用 window.open 把图甩到浏览器新标签页去（用户 2026-11-30 明确反对） */
+  function openBig(idx){
+    var list = S.out.filter(function(x){ return x.url || x.preview; });
+    if (!list.length){ say('还没有可预览的图片'); return; }
+    if (!window.openViewerFor){ if (list[idx] && list[idx].url) window.open(list[idx].url, '_blank', 'noopener'); return; }
+    window.openViewerFor(list, Math.max(0, Math.min(idx | 0, list.length - 1)), function(i){
+      S.pvIdx = i; paintPv();          // 大图翻到哪张，右栏小预览跟着停在哪张
+    });
+  }
+
+  /* 两个下载按钮跟多图页同规格：当前图走 /api/history/{id}/download（服务端裁好的成品），
+     全部走 /api/zip 按 S.out 的顺序打包。工坊只认自己这批，不碰多图页的结果集。 */
+  function paintDl(){
+    var dl = el('pgDownload'), all = el('pgDownloadAll');
+    if (!dl || !all) return;
+    var cur = S.out.length ? S.out[S.pvIdx] : null;
+    if (cur && cur.id){
+      dl.href = (typeof downloadHref === 'function')
+        ? downloadHref(cur, cur.url || '') : (cur.url || '');
+      dl.disabled = false;
+    } else {
+      dl.removeAttribute('href');
+      dl.disabled = true;
+    }
+    var ids = S.out.filter(function(x){ return x.id; });
+    all.disabled = !ids.length;
+    all.textContent = ids.length > 1 ? ('下载全部（' + ids.length + ' 张）') : '下载全部图片';
+  }
+
+  async function downloadAllZip(){
+    var ids = S.out.map(function(x){ return x.id; }).filter(Boolean);
+    if (!ids.length){ say('还没有可打包的图片'); return; }
+    var btn = el('pgDownloadAll');
+    if (btn){ btn.disabled = true; btn.textContent = '打包中…'; }
+    say('正在打包 ' + ids.length + ' 张…');
+    try{
+      var r = await fetch('/api/zip', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ids: ids})
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var blob = await r.blob();
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '任务图片-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + '.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+      say('已下载 ' + ids.length + ' 张（zip）');
+    }catch(e){
+      say('打包失败：' + e.message);
+    }finally{
+      paintDl();
+    }
+  }
+
+  /* 只轮询自己提交的 job：不写 state.results，所以不会污染多图页的清单和下载 */
+  async function pollJobs(ids, topics, btn){
+    if (btn) btn.textContent = '等待出图…';
+    var pending = new Set(ids.map(function(_, i){ return i; }));
+    var gone = new Map(), finished = 0, failed = 0, lastErr = '';
+    var maxTicks = 300 * ids.length;
+    for (var tick = 0; tick < maxTicks && pending.size; tick++){
+      await sleep(2000);
+      if (S.stopping){ if (btn) btn.textContent = '已停止'; return; }
+      var running = '';
+      var arr = Array.from(pending);
+      for (var k = 0; k < arr.length; k++){
+        var i = arr[k], d;
+        try{
+          var r = await fetch('/api/jobs/' + ids[i], {cache: 'no-store'});
+          if (r.status === 404) throw new Error('404');
+          d = await r.json();
+        }catch(e){
+          /* 后端重启时任务可能查不到：连续 5 次（约 10 秒）才判定丢失 */
+          var g = (gone.get(i) || 0) + 1;
+          gone.set(i, g);
+          if (g >= 5){ pending.delete(i); failed++; lastErr = '任务已丢失，需要重出一张'; }
+          continue;
+        }
+        gone.delete(i);
+        if (d.status === 'running'){ running = d.account || ''; continue; }
+        if (d.status === 'cancelled'){ pending.delete(i); continue; }
+        if (d.status !== 'done' && d.status !== 'error') continue;
+        pending.delete(i);
+        if (d.status === 'done'){
+          finished++;
+          S.out.push({url: d.image_url || '', topic: topics[i], seq: i, id: ids[i],
+                      preview: d.preview_url || ('/api/history/' + ids[i] + '/preview')});
+          S.out.sort(function(a, b){ return a.seq - b.seq; });
+          paintPv();
+          say('第 ' + finished + ' 张好了：' + topics[i]);
+        } else {
+          failed++; lastErr = d.error || '未知错误';
+        }
+      }
+      if (pending.size){
+        /* 按钮上只留短进度，账号 / 排队信息放预览栏标题，别把按钮撑成一行字 */
+        if (btn) btn.textContent = '生成中 ' + finished + '/' + ids.length;
+        var m = el('pgPvMeta');
+        if (m) m.textContent = '生成中 ' + finished + '/' + ids.length
+          + (running ? ' · ' + running : ' · 还剩 ' + pending.size + ' 张');
+      }
+    }
+    if (failed) say(failed + ' 张没出来：' + lastErr);
+  }
+
+  async function generate(){
+    if (S.busy) return;
+    if (!S.items.length){ say('先点「生成提示词」'); return; }
+    if (typeof submitGenerate !== 'function'){ say('出图接口不可用，刷新页面再试'); return; }
+
+    var btn = el('pgGen'), stop = el('pgStop');
+    S.busy = true; S.gen = true; S.stopping = false; S.out = []; S.jobs = []; S.pvIdx = 0;
+    paintPv();
+    if (btn){
+      btn.disabled = true; btn.classList.add('loading'); btn.textContent = '提交中…';
+    }
+    if (stop){ stop.hidden = false; stop.disabled = false; }
+    syncStopBtn();
+
+    var taskId = 'pg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var ids = [], topics = [];
+    try{
+      for (var i = 0; i < S.items.length; i++){
+        var it = S.items[i];
+        var topic = (it.food_zh || it.food || '配图').slice(0, 60);
+        var res = await submitGenerate({
+          mode: 'image', topic: topic, prompt: it.prompt || '',
+          ratio: '2:3', task_id: taskId, seq: i, title: topic
+        });
+        ids.push(res.job_id); topics.push(topic);
+        S.jobs = ids.slice();
+        if (btn) btn.textContent = '已提交 ' + ids.length + '/' + S.items.length + '…';
+      }
+      await pollJobs(ids, topics, btn);
+    }catch(e){
+      say('出图失败：' + e.message);
+      if (el('pgPvMeta')) el('pgPvMeta').textContent = '提交失败';
+    }finally{
+      S.busy = false; S.gen = false; S.stopping = false;
+      if (btn){
+        btn.disabled = false; btn.classList.remove('loading');
+        btn.textContent = genLabel();
+      }
+      if (stop){ stop.hidden = true; stop.disabled = true; }
+      syncStopBtn();
+      paintPv();
+    }
+  }
+
+  async function stopAll(){
+    if (!S.jobs.length) return;
+    S.stopping = true;
+    var stop = el('pgStop'); if (stop) stop.disabled = true;
+    var left = S.jobs.slice();
+    for (var i = 0; i < left.length; i++){
+      try{
+        await fetch('/api/generate/stop', {method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({job_id: left[i]})});
+      }catch(_){}
+    }
+    say('已发出停止指令');
+  }
+
+  /* 页头三件套里属于本页的两个动作：清空只清本页，停止只停本页提交的 job。
+     其他分组（单图 / 多图 / 文案）一个字都不许动（用户 2026-11-30 明确）。 */
+  function syncStopBtn(){
+    var sg = el('stopGen');
+    if (!sg || window.currentNav !== 'prompt') return;
+    sg.disabled = !S.gen;
+    sg.title = '停止提示词页正在出图与排队中的任务（其他分组不受影响）';
+  }
+
+  function resetPage(){
+    if (!READY){ return; }
+    if (S.gen){ say('正在出图，先停一下再清空'); return; }
+    S.jobs = []; S.stopping = false;
+    clearParams();                                   // 六个可改字段一起清
+    resetOut();                                      // 提示词列表 / 中文骨架 / 预览 / 下载全清
+    say('提示词页已清空，其他分组没动');
+  }
+
+  function stopPage(){
+    if (!S.jobs.length){ say('提示词页没有正在出图的任务'); return; }
+    if (!confirm('停止提示词页的出图？\n已完成的图片保留，其他分组的任务不受影响。')) return;
+    var sg = el('stopGen'); if (sg) sg.disabled = true;
+    stopAll();
+  }
+
+  function switchSeries(id){
+    S.sid = id;
+    S.cur = '';
+    S.genderTouched = false;
+    paintSeries();
+    var cs = curSeries();
+    S.shot = ((cs && cs.shots) || [{}])[0].id || 'full';
+    S.tone = ((cs && cs.tones) || [{}])[0].id || 'pop';
+    seg(el('pgShot'), cs && cs.shots, 'shot', function(){});
+    seg(el('pgTone'), cs && cs.tones, 'tone', function(){});
+    clearParams();
+    paintFlavors();
+    var first = (cs && cs.flavors || [])[0];
+    if (first){ pick(first); } else { S.gender = ''; paintGender(); }
+    paintFlavorHint();
+    paintPlan();
+    resetOut();
+  }
+
+  function loadCatalog(){
+    fetch('/api/prompt/catalog', {cache: 'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(cat){
+        S.cat = cat;
+        S.sid = cat.default_series
+          || ((cat.series || [])[0] || {}).id || '';
+        paintSeries();
+        paintCount();
+        var cs = curSeries();
+        S.shot = ((cs && cs.shots) || [{}])[0].id || 'full';
+        S.tone = ((cs && cs.tones) || [{}])[0].id || 'pop';
+        seg(el('pgShot'), cs && cs.shots, 'shot', function(){});
+        seg(el('pgTone'), cs && cs.tones, 'tone', function(){});
+        paintFlavors();
+        var first = (cs && cs.flavors || [])[0];
+        if (first){ pick(first); } else { paintGender(); }
+        paintFlavorHint();
+        paintPlan();
+      })
+      .catch(function(e){
+        el('pgRes').innerHTML = '<div class="pg-empty">主题表没读出来：' + e.message + '</div>';
+      });
+  }
+
+  function bind(){
+    /* 预告条溢出时把纵向滚轮借给横滚，不然滚一下就带着整页跑，永远看不到第 8 个 */
+    var planBox = el('pgPlan');
+    if (planBox){
+      planBox.addEventListener('wheel', function(ev){
+        if (planBox.scrollWidth - planBox.clientWidth < 3) return;
+        if (Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
+        planBox.scrollLeft += ev.deltaY;
+        ev.preventDefault();
+      }, {passive: false});
+    }
+    el('pgSeries').onchange = function(){ switchSeries(el('pgSeries').value); };
+    el('pgCount').onchange = function(){
+      S.count = parseInt(el('pgCount').value, 10) || 1;
+      paintFlavorHint();
+      paintPlan();
+    };
+    el('pgFlavors').onchange = function(){
+      var id = el('pgFlavors').value;
+      if (!id){
+        S.cur = ''; S.genderTouched = false;
+        clearParams();
+        paintPlan();
+        el('pgFood').focus();
+        return;
+      }
+      var cs = curSeries(), list = (cs && cs.flavors) || [];
+      for (var i = 0; i < list.length; i++){
+        if (list[i].id === id){ pick(list[i]); return; }
+      }
+    };
+    el('pgBuild').onclick = build;
+    el('pgGen').onclick = generate;
+    el('pgStop').onclick = stopAll;
+    el('pgDownloadAll').onclick = downloadAllZip;
+    el('pgPvPrev').onclick = function(){
+      if (!S.out.length) return;
+      S.pvIdx = (S.pvIdx - 1 + S.out.length) % S.out.length;
+      paintPv();
+    };
+    el('pgPvNext').onclick = function(){
+      if (!S.out.length) return;
+      S.pvIdx = (S.pvIdx + 1) % S.out.length;
+      paintPv();
+    };
+    el('pgCopyEn').onclick = function(){
+      var n = S.items.length;
+      copy(joinPrompts(), n > 1 ? (n + ' 条英文') : '英文提示词');
+    };
+    el('pgCopyZh').onclick = function(){
+      copy(joinZh(), S.items.length > 1 ? (S.items.length + ' 条中文骨架') : '中文骨架');
+    };
+    ['pgFood','pgTitle','pgColors','pgHair','pgHairpins','pgPhones'].forEach(function(id){
+      var e = el(id); if (!e) return;
+      e.addEventListener('keydown', function(ev){ if (ev.key === 'Enter'){ ev.preventDefault(); build(); } });
+    });
+  }
+
+  window.iwPromptInit = function(){
+    var page = el('pagePrompt');
+    if (!page) return;
+    if (READY){ return; }
+    var tpl = el('tplPrompt');
+    if (!tpl){ return; }
+    page.appendChild(tpl.content.cloneNode(true));
+    READY = true;
+    bind();
+    loadCatalog();
+  };
+
+  /* 给页头的「一键清空 / 停止生图」用：两个动作都只在本页生效 */
+  window.iwPromptReset = resetPage;
+  window.iwPromptStop = stopPage;
+  window.iwPromptSync = syncStopBtn;
+
+  /* 直接带着 #prompt 分组打开时，导航比这段脚本先跑完，这里补一次挂载 */
+  if (window.currentNav === 'prompt') window.iwPromptInit();
+})();
+</script>
 </body>
 </html>
