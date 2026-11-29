@@ -197,7 +197,6 @@ window.__ModuleLoader__.load({
         h('style', null, CSS),
         h('header', { className: 'iw-bar' },
           h('div', { className: 'iw-title' },
-            'Bluxe手绘工坊 · 生图工作台',
             h('small', null, '主体轻量安装 · 运行环境按需准备'),
             h('span', { className: 'iw-chip ' + guardClass, title: '后端端口掉线时由 DSH 宿主自动拉起；修改插件后需重启 DSH 才会加载新代码' },
               h('span', { className: 'iw-dot' }), guardText),

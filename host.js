@@ -115,8 +115,20 @@ function isolatedServer(bundled) {
   // 副本比插件包新（在工作台里点过升级）就不要再同步：否则旧包会把新代码
   // 原样盖回去，表现是「升级完重启又回到老界面」（1.1.121 踩过）。等工作台
   // 把新代码也写进包目录、或用户在 DSH 里重装到同一版本后，两边一致再正常同步。
-  const runVer = dirVersion(RUNTIME_DIR);
   const pkgVer = dirVersion(PLUGIN_DIR);
+  let runVer = dirVersion(RUNTIME_DIR);
+  // 按包名全新安装时，这里只同步 server/，运行时根没有 package.json，后端会把
+  // 版本读成 unknown，检查更新直接判成「已是最新」；卸载后残留旧版本也会读到旧号。
+  // 两种情况都对齐到当前插件包版本，然后再走原来的反向同步守卫。
+  if (verKey(pkgVer) > verKey(runVer)) {
+    try {
+      mkdirSync(RUNTIME_DIR, { recursive: true });
+      copyFileSync(join(PLUGIN_DIR, 'package.json'), join(RUNTIME_DIR, 'package.json'));
+      runVer = pkgVer;
+    } catch (e) {
+      console.error(`[image-workbench] 写入运行时版本失败：${e.message}`);
+    }
+  }
   if (verKey(runVer) > verKey(pkgVer)) {
     console.log(`[image-workbench] 运行时副本 ${runVer} 比插件包 ${pkgVer} 新，跳过反向同步`);
     // 整棵跳过可以，热榜脚本不能一起跳过：旧副本缺 trends/ 时新电脑就打不开热榜

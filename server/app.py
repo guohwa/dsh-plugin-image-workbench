@@ -67,20 +67,65 @@ for _d in (REPO_IMAGES, OUT_DIR, THUMB_DIR, REFS_DIR):
 CATALOG = catalog.build()
 
 
-def _plugin_version() -> str:
-    """插件版本，取自插件根目录的 package.json。
+def _read_pkg_version(path: Path) -> str:
+    try:
+        return str(json.loads(path.read_text(encoding="utf-8")).get("version") or "").strip()
+    except Exception:
+        return ""
 
-    独立运行时（只把 server/ 拷出来跑）读不到那个文件，返回 unknown 即可，
-    版本仅用于界面显示与排查「装的是哪一版」，不影响任何功能。
+
+def _ver_digits(v: str) -> tuple:
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)", str(v or "").strip())
+    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+
+def _plugin_pkg_dirs() -> list[Path]:
+    """按包名全新安装时，真实插件包在 node_modules 里，运行时目录只有 server/。
+
+    这里只读 package.json 的版本，不复用后面的 _pkg_dirs()：那个函数依赖运行期
+    才定义的 PLUGIN_ROOT，而 VERSION 在模块导入时就要算出来。
     """
-    for cand in (LAB.parent / "package.json", LAB / "package.json"):
-        try:
-            v = str(json.loads(cand.read_text(encoding="utf-8")).get("version") or "").strip()
-            if v:
-                return v
-        except Exception:
-            continue
-    return "unknown"
+    cand: list[Path] = []
+    env = (os.environ.get("DSH_IMAGE_PLUGIN_DIR") or "").strip()
+    if env:
+        cand.append(Path(env))
+    home = Path(os.environ.get("DSH_HOME") or (Path.home() / ".dsh"))
+    prof = home / "profiles"
+    if prof.is_dir():
+        for pat in ("*/node_modules/dsh-plugin-image-workbench",
+                    "*/.dsh-market/*/node_modules/dsh-plugin-image-workbench",
+                    "*/node_modules/.pnpm/dsh-plugin-image-workbench@*/node_modules/dsh-plugin-image-workbench"):
+            try:
+                cand.extend(sorted(prof.glob(pat)))
+            except OSError:
+                pass
+    return cand
+
+
+def _plugin_version(runtime_dir: Path | None = None, package_dirs: list | None = None) -> str:
+    """当前版本号：运行时副本优先，缺文件时从真实插件包兜底。
+
+    DSH 市场按包名安装时，host.js 只把包里的 server/ 拷进 ~/.dsh/image-workbench/，
+    根目录没有 package.json，旧版读到的是 unknown，而 unknown 会让「检查更新」
+    直接判成没有新版本，用户永远看不到升级入口。这里按版本大小挑最高的已安装包，
+    避免多个 profile 残留时挑到旧的那份。
+    """
+    lab = Path(runtime_dir) if runtime_dir is not None else LAB
+    best = ""
+
+    def take(v: str) -> None:
+        nonlocal best
+        v = str(v or "").strip()
+        if v and (not best or _ver_digits(v) > _ver_digits(best)):
+            best = v
+
+    for cand in (lab.parent / "package.json", lab / "package.json"):
+        take(_read_pkg_version(cand))
+    # 运行时残留旧版本时也要比包版本低，不能一读到旧值就 return；
+    # 反过来运行时高版本（工作台内刚升级过、包被故意留旧）要保住高值。
+    for d in (package_dirs if package_dirs is not None else _plugin_pkg_dirs()):
+        take(_read_pkg_version(Path(d) / "package.json"))
+    return best or "unknown"
 
 
 VERSION = _plugin_version()

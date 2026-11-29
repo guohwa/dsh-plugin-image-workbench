@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 
-import asyncio, json, pathlib, sys, time
+import asyncio, json, pathlib, sys, tempfile, time
 from datetime import datetime
 import httpx
 
@@ -2577,7 +2577,7 @@ ok('热榜分组页上下贴边，不再有卡片外框',
    and 'main.hot-full dialog.inline-dlg.hb-dlg{height:100%;border-radius:0;background:transparent;box-shadow:none}' in _html
    and 'main.hot-full dialog.inline-dlg.hb-dlg .inner{height:100%;min-height:0;padding:3px 16px 0}' in _html
    and "main.classList.toggle('hot-full', name === 'hot');" in _html
-   and "header.offsetTop + header.offsetHeight" in _html)
+   and "header.getBoundingClientRect().height" in _html)
 # 2026-11-27：「抓一次热榜」放在工具栏右端，标题行只留关闭（分组页隐藏）
 ok('抓一次热榜按钮移到工具栏右侧',
    'id="hbClose" type="button">关闭</button>\n    </div>\n    <div class="hb-toolbar">' in _html
@@ -2786,6 +2786,88 @@ ok('关闭保护期是幂等的，只替换 minimumReleaseAge 而不重建整个
    and 'writeFileSync' in _src_relax
    and 'minimumReleaseAge: 0\\n' in _src_relax,
    '重复启动不应反复写文件，也不应抹掉 DSH 已有的白名单等配置')
+
+# 2026-11-29：顶栏是一条整体——logo 在最左（图标+全名横排），标题/提示/按钮同栏；
+# 侧栏从顶栏下方开始（--hot-top 挂 root），改名同步 logo + 浏览器标签
+ok('logo 并入顶栏成整体，侧栏下移到顶栏下方',
+   '<header>' in _html
+   and _html.index('class="iw-logo"') > _html.index('<header>')
+   and _html.index('class="iw-logo"') < _html.index('<div class="iw-head-main">')
+   and _html.index('<nav class="rail"') < _html.index('class="iw-logo"')
+   and '.iw-logo{flex:none;display:flex;align-items:center;gap:10px;height:48px' in _html
+   and 'margin-left:-78px;width:calc(100% + 78px)' in _html
+   and '.rail{position:fixed;left:0;top:var(--hot-top,69px)' in _html,
+   '顶栏要横跨全宽，logo 在顶栏最左成横排块，侧栏 top 跟顶栏高度走')
+ok('--hot-top 同时挂 main 和 root，侧栏能读到顶栏实高',
+   "main.style.setProperty('--hot-top', h);" in _html
+   and "document.documentElement.style.setProperty('--hot-top', h)" in _html
+   and "header.getBoundingClientRect().height" in _html,
+   '侧栏在 main 外，只能从 root 读 --hot-top，resize 时也要重算')
+ok('logo 名字沿用 #appName，改名同步 logo 与浏览器标签、header 不重复标题',
+   '<span id="appName">Bluxe手绘工坊 · 生图工作台</span>' in _html
+   and _html.count('id="appName"') == 1
+   and "const el = $('#appName'); if (el) el.textContent = n;" in _html
+   and 'document.title = n;' in _html
+   and '<h1><a class="gh-link"' in _html
+   and '<span id="appName">' not in _html.split('<h1>')[1].split('</h1>')[0],
+   '改名逻辑读 #appName，logo 移走后不能让改名失效或在 header 重复显示')
+ok('logo 可点回单图，长名字单行省略不撑破顶栏，移动端顶栏复原',
+   "document.querySelector('#railLogo')" in _html
+   and "railLogo.onclick = ()=> navTo('single');" in _html
+   and 'white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis' in _html
+   and 'header{margin-left:0;width:100%;flex-wrap:wrap' in _html,
+   '横排 logo 长名字要单行省略，小屏顶栏不能留负 margin')
+ok('常见宽度顶栏收成一条整体，按钮不换行',
+   '@media (max-width:1180px)' in _html
+   and 'header{flex-wrap:wrap;row-gap:8px}' in _html
+   and _html.count('@media (max-width:1520px)') == 0,
+   '加了 logo 后换行断点要下调，1440 宽度下按钮应留在顶栏同一行')
+ok('logo 胶囊有可见描边和浅底，颜色走主题变量',
+   'border:1px solid var(--line-strong);border-radius:999px' in _html
+   and 'background:var(--s1);box-shadow:0 1px 0 var(--line-strong)' in _html
+   and "color:var(--ink);white-space:nowrap;max-width:300px" in _html
+   and 'header{display:flex;align-items:center;gap:12px;padding:10px 18px' in _html
+   and '.iw-logo-mark{width:38px;height:38px;flex:none}' in _html,
+   '只靠右侧分隔线看不出胶囊，描边和底色也要跟着四套主题走；加高后顶栏要收内边距，不能把页面顶下去')
+ok('DSH 面板顶栏不再重复工作台全名',
+   "h('div', { className: 'iw-title' },\n            h('small', null, '主体轻量安装 · 运行环境按需准备')" in _src_client
+   and _src_client.count("label: () => 'Bluxe手绘工坊 · 生图工作台'") == 1,
+   '页面里已有同名 logo，面板标题栏再写一遍就是重复；侧栏入口名和状态按钮保留')
+
+# 2026-11-29：按包名全新安装 / 卸载后残留旧版本，都必须能读到正确版本并升级。
+# 旧实现只读运行时根 package.json，而宿主只拷 server/，版本成了 unknown，
+# api_upgrade 对 unknown 直接 has_new=false，用户永远看不到升级入口。
+ok('后端版本兜底：运行时无 package.json 时读已安装包',
+   'def _plugin_pkg_dirs()' in _src_app
+   and 'def _plugin_version(runtime_dir' in _src_app
+   and 'package_dirs if package_dirs is not None else _plugin_pkg_dirs()' in _src_app,
+   '全新安装只有 server/ 副本，不能再把版本读成 unknown')
+with tempfile.TemporaryDirectory() as _td:
+    _rt = pathlib.Path(_td) / 'runtime'
+    _srv = _rt / 'server'
+    _srv.mkdir(parents=True)
+    _pkg = pathlib.Path(_td) / 'pkg'
+    _pkg.mkdir()
+    (_pkg / 'package.json').write_text(json.dumps({'version': '1.1.132'}), encoding='utf-8')
+    _got_fresh = app._plugin_version(runtime_dir=_srv, package_dirs=[_pkg])
+    (_rt / 'package.json').write_text(json.dumps({'version': '1.1.121'}), encoding='utf-8')
+    _got_stale = app._plugin_version(runtime_dir=_srv, package_dirs=[_pkg])
+    (_rt / 'package.json').write_text(json.dumps({'version': '1.1.140'}), encoding='utf-8')
+    _got_newer = app._plugin_version(runtime_dir=_srv, package_dirs=[_pkg])
+ok('版本兜底实测：新装 / 残留旧版 / 运行时更新三种情况都取对版本',
+   _got_fresh == '1.1.132' and _got_stale == '1.1.132' and _got_newer == '1.1.140',
+   f'fresh={_got_fresh} stale={_got_stale} newer={_got_newer}')
+_latest_ver = json.loads((ROOT / 'changelog.json').read_text(encoding='utf-8'))[0]['version']
+ok('任何历史中间版本都能判出有更新',
+   all(app._ver_key(v) < app._ver_key(_latest_ver)
+       for v in ('1.1.118', '1.1.121', '1.1.124', '1.1.126', '1.1.128', '1.1.130', '1.1.131'))
+   and app._ver_key('1.1.9') < app._ver_key('1.1.10'),
+   f'以 changelog 顶部 {_latest_ver} 为最新版，数字段按整数比')
+ok('宿主把运行时版本对齐到插件包，但保留更新后的运行时版本',
+   "copyFileSync(join(PLUGIN_DIR, 'package.json'), join(RUNTIME_DIR, 'package.json'))" in _host_src
+   and 'verKey(pkgVer) > verKey(runVer)' in _host_src
+   and 'if (verKey(runVer) > verKey(pkgVer))' in _host_src,
+   '新装补齐版本，残留旧版升到当前包版本；工作台内升级后的高版本不能被包覆盖')
 
 client.close()
 print(f'\n结果：{passed} 通过 / {failed} 失败')

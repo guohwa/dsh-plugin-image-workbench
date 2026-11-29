@@ -1,23 +1,23 @@
 {
 "files": {
 "client.js": {
-"sha1": "5c252889758ecf9737e9d1ea95accc22ec695df0",
-"size": 19521
+"sha1": "630f5369dcce2110beb06626a365586bc7062621",
+"size": 19468
 },
 "cordis.patch.yml": {
 "sha1": "880756acbe315f988ed1037a71f45ec84067d995",
 "size": 638
 },
 "host.js": {
-"sha1": "f8f9db82cb573428277ead847efe8a9f4b04aa3f",
-"size": 44837
+"sha1": "f4f30ef98ae87ee53c3f8610b89bebe24b2b0aaf",
+"size": 45482
 },
 "install.mjs": {
 "sha1": "81a30aae8f2862984a876cc340c52cfda9a1016c",
 "size": 15824
 },
 "package.json": {
-"sha1": "28b2a793caf476d527dacd5e5c235083a47e37d8",
+"sha1": "3b655a23e68f45646f79f47f18c592e81d80b720",
 "size": 1781
 },
 "scripts/fetch-style-images.mjs": {
@@ -31,6 +31,10 @@
 "scripts/relax-release-age.mjs": {
 "sha1": "fd2d87d30e66af1c14afbd0ec7045a552b4b9814",
 "size": 3960
+},
+"scripts/release-check.py": {
+"sha1": "093990fd7a8cd76e158900309e8a63eaf33cfd4a",
+"size": 14132
 },
 "scripts/release-notes.mjs": {
 "sha1": "10051678cf9e5b967cfacce266e1fe80db6a0028",
@@ -53,8 +57,8 @@
 "size": 902
 },
 "server/app.py": {
-"sha1": "bd243d365947f0b0dd9261f3edd901185d265158",
-"size": 257424
+"sha1": "5919787cfb3ee38765b90493026798614ec4e775",
+"size": 259470
 },
 "server/catalog.json": {
 "sha1": "e1103e8410cb2c4bdeb6cb36978f8a56b0cdbd81",
@@ -65,8 +69,8 @@
 "size": 4986
 },
 "server/changelog.json": {
-"sha1": "ca45582f2b232400965f45bfac8321f508e9de1b",
-"size": 65053
+"sha1": "67e171624dab8276854222ae2717ca7facc93570",
+"size": 65924
 },
 "server/composer.py": {
 "sha1": "9341f1b5228cd5602eff4d92ed98f76ecd8f407f",
@@ -113,16 +117,16 @@
 "size": 61
 },
 "server/smoke_check.py": {
-"sha1": "ee6e8040142741e29b1a5e9cbfbc2f653c7cdf88",
-"size": 181858
+"sha1": "0fff167c5b8b713b121f5d2ec3a6b7c16fa194ec",
+"size": 187672
 },
 "server/static/access.html": {
 "sha1": "277bcca42bb5ba255547ff2572c9777a8ea930f2",
 "size": 10369
 },
 "server/static/index.html": {
-"sha1": "d0b562d170f78306f62102e63c588bbaf1d77c29",
-"size": 559945
+"sha1": "32465b95e0b2ec57dea0d57c796aba241dc6a094",
+"size": 563245
 },
 "server/trends/fs-json.js": {
 "sha1": "6fee56df31251530a6cdeb548a60f3437b251c06",
@@ -141,5 +145,5 @@
 "size": 4709
 }
 },
-"version": "1.1.132"
+"version": "1.1.133"
 }

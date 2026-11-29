@@ -68,8 +68,11 @@
   html::-webkit-scrollbar{width:0;height:0}
   body{margin:0;background:var(--bg);color:var(--ink);
     font:13px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
-  header{display:flex;align-items:center;gap:12px;padding:12px 18px;background:var(--s0);
-    border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+  /* 顶栏横跨整个视口（含左侧窄栏上方），logo 在最左和标题、提示、按钮连成一条整体。
+     body 有 78px 左内边距，这里用负 margin 抵消，让顶栏铺到最左边缘。 */
+  header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--s0);
+    border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;
+    margin-left:-78px;width:calc(100% + 78px)}
   header h1{font-size:15px;margin:0 0 2px;letter-spacing:.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   header .sub{font-size:11px;color:var(--ink-3)}
   header .gh-link{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:500;
@@ -118,9 +121,23 @@
   /* 左侧分组导航（对齐成稿台的窄栏）：常驻 78px，主区只留工作区 + 预览。
      节点不复制：切分组时把同一份 DOM 挂到对应页面下，事件绑定与状态都只有一份。 */
   body{padding-left:78px}
-  .rail{position:fixed;left:0;top:0;bottom:0;width:78px;z-index:40;background:var(--s0);
+  /* 侧栏从顶栏下方开始（--hot-top 由 JS 量顶栏实高写入），logo 已并入顶栏，分组整体下移 */
+  .rail{position:fixed;left:0;top:var(--hot-top,69px);bottom:0;width:78px;z-index:40;background:var(--s0);
     border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;
     gap:2px;padding:12px 6px 10px}
+  /* 顶栏最左的品牌 logo：图标 + 工作台全名横排一整块，和标题同高，不再是窄栏里的小方块。
+     名字走主题变量，正常字号单行显示，过长才省略；改名同步这里和浏览器标签。 */
+  .iw-logo{flex:none;display:flex;align-items:center;gap:10px;height:48px;padding:0 18px 0 14px;
+    margin-left:-6px;cursor:pointer;border:1px solid var(--line-strong);border-radius:999px;
+    background:var(--s1);box-shadow:0 1px 0 var(--line-strong),inset 0 1px 0 var(--s0);
+    transition:background .14s,border-color .14s,box-shadow .14s}
+  .iw-logo:hover{background:var(--s2);border-color:var(--accent);
+    box-shadow:0 1px 0 var(--accent),inset 0 1px 0 var(--s0)}
+  .iw-logo-mark{width:38px;height:38px;flex:none}
+  .iw-logo #appName{font-size:16px;line-height:1.25;font-weight:700;letter-spacing:.3px;
+    color:var(--ink);white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+  /* 顶栏标题组（公众号胶囊 + 副标题）单独成列，紧跟 logo 后面 */
+  .iw-head-main{flex:none;display:flex;flex-direction:column;justify-content:center}
   .rail-item{position:relative;width:66px;min-height:58px;border:0;background:transparent;border-radius:11px;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
     color:var(--ink-3);font:inherit;font-size:11px;line-height:1.2;cursor:pointer;transition:.14s}
@@ -237,8 +254,13 @@
     main:not(.single-mode) aside.panel.right,main.single-mode aside.panel.right{
       grid-column:1/-1;position:static;max-height:none;overflow:visible;align-self:auto}}
   @media (max-width:860px){main{grid-template-columns:1fr}}
-  @media (max-width:640px){body{padding-left:0}.rail{position:static;width:100%;height:auto;
-    flex-direction:row;overflow-x:auto;padding:8px}.rail-gap,.rail-bottom{display:none}
+  @media (max-width:640px){body{padding-left:0}
+    header{margin-left:0;width:100%;flex-wrap:wrap;gap:8px;padding:9px 12px}
+    .iw-logo{height:36px;padding:0 12px 0 6px;margin-left:0}
+    .iw-logo-mark{width:30px;height:30px}
+    .iw-logo #appName{font-size:13px;max-width:160px}
+    .rail{position:static;width:100%;height:auto;
+      flex-direction:row;overflow-x:auto;padding:8px}.rail-gap,.rail-bottom{display:none}
     .rail-item{flex:0 0 auto;width:auto;padding:6px 10px;min-height:0}}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;
     box-shadow:0 6px 22px rgba(80,60,160,.05);padding:14px}
@@ -1036,8 +1058,9 @@
   .head-acts.single-mode #stopGen,
   .head-acts.single-mode #moreMenu{display:none}
   /* 空间不够时：提示条留在标题同一行的右侧空档，操作区独占第二行，别把标题挤变形。
-     断点 1520 = 单行放得下最长提示条（文字 306px + 外壳 65px）的宽度，再窄就换行。 */
-  @media (max-width:1520px){
+     顶栏加了左侧 logo 后整体更紧凑，断点收到 1180：常见 1440/1366 宽度保持一条整体，
+     再窄才让操作区换行，避免顶栏被劈成两行显得零碎。 */
+  @media (max-width:1180px){
     header{flex-wrap:wrap;row-gap:8px}
     .header-ad{order:1;flex:0 1 auto}
     .head-acts{order:2;flex:1 0 100%;margin-left:0;flex-wrap:wrap;justify-content:flex-start}
@@ -1590,8 +1613,20 @@
   </div>
 </nav>
 <header>
-  <div>
-    <h1><span id="appName">Bluxe手绘工坊 · 生图工作台</span><a class="gh-link" href="https://mp.weixin.qq.com/s/dQ48uZSEurgBD3py1YwPNQ"
+  <!-- 左上角品牌 logo：和标题、提示、按钮同处一条顶栏，整体成一块；改名同步这里和浏览器标签 -->
+  <div class="iw-logo" id="railLogo" title="回到单图" role="button" tabindex="0" aria-label="回到单图">
+    <svg class="iw-logo-mark" viewBox="0 0 36 36" aria-hidden="true">
+      <defs><linearGradient id="iwLogoG" x1="0" y1="0" x2="0" y2="36" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#2bb87a"/><stop offset="1" stop-color="#16854f"/>
+      </linearGradient></defs>
+      <rect x="2" y="2" width="32" height="32" rx="8" fill="url(#iwLogoG)"/>
+      <circle cx="13" cy="14" r="3.2" fill="#ffffff"/>
+      <path d="M7 25 L15.5 16 L20.5 22 L24.5 18 L29 25 Z" fill="#ffffff"/>
+    </svg>
+    <span id="appName">Bluxe手绘工坊 · 生图工作台</span>
+  </div>
+  <div class="iw-head-main">
+    <h1><a class="gh-link" href="https://mp.weixin.qq.com/s/dQ48uZSEurgBD3py1YwPNQ"
       target="_blank" rel="noopener noreferrer" title="微信公众号：Bluxe的AI办公笔记">#Bluxe的AI办公笔记</a></h1>
     <div class="sub">选题和文案 → 拆分镜 → handraw-style 配图 → 生成提示词 → 批量出图 → 排版预览</div>
   </div>
@@ -2000,7 +2035,7 @@
               <input id="cfgRenameInput" maxlength="40" placeholder="例：Bluxe手绘工坊 · 生图工作台">
               <button class="btn ghost mini" id="cfgRenameBtn" type="button">重命名</button>
             </div>
-            <span class="cfg-tip" id="cfgRenameHint" style="display:block;margin-top:5px">改完点「重命名」，页头标题与浏览器标签同步更新，最多 40 字。</span>
+            <span class="cfg-tip" id="cfgRenameHint" style="display:block;margin-top:5px">改完点「重命名」，左上角 logo 名称与浏览器标签同步更新，最多 40 字。</span>
           </div>
           <div class="cfg-sec">
             <div class="cfg-sec-t"><span class="cfg-no">2</span>生成图片保存目录</div>
@@ -2099,7 +2134,7 @@
             </div>
             <label style="display:block;font-size:12px;color:var(--ink-3)">工作台名称
               <input id="cfgAppName" maxlength="40" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:13px" placeholder="例：Bluxe手绘工坊 · 生图工作台">
-              <span id="cfgAppNameHint" style="font-size:11px;color:var(--ink-3)">改完保存，页头标题和浏览器标签一起变；留空回到默认名。</span>
+              <span id="cfgAppNameHint" style="font-size:11px;color:var(--ink-3)">改完保存，左上角 logo 名称和浏览器标签一起变；留空回到默认名。</span>
             </label>
             <label style="display:block;font-size:12px;color:var(--ink-3)">接口地址 Base URL
               <input id="cfgBase" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:13px" placeholder="http://127.0.0.1:38651/v1">
@@ -5524,7 +5559,7 @@ $('#cfgRenameBtn').onclick = async ()=>{
     $('#cfgAppName').value = d.app_name || '';
     $('#cfgRenameInput').value = d.app_name || '';
     applyAppName(d.app_name);
-    $('#cfgRenameHint').textContent = v ? '已保存，页头标题与浏览器标签已同步。' : '已恢复默认名。';
+    $('#cfgRenameHint').textContent = v ? '已保存，左上角 logo 名称与浏览器标签已同步。' : '已恢复默认名。';
     toast(v ? '工作台名称已保存' : '已恢复默认工作台名称');
   }catch(e){ toast('重命名失败：' + e.message, 'err'); }
 };
@@ -9847,7 +9882,10 @@ setInterval(refreshPool, 10000);
   const header = document.querySelector('header');
   if (!main || !left || !studio) return;
   function fitHot(){
-    if (header) main.style.setProperty('--hot-top', Math.round(header.offsetTop + header.offsetHeight) + 'px');
+    if (!header) return;
+    const h = Math.round(header.getBoundingClientRect().height) + 'px';
+    main.style.setProperty('--hot-top', h);          // 主区页面/预览面板用
+    document.documentElement.style.setProperty('--hot-top', h); // 侧栏在 main 外，也能读到
   }
   // 预览面板的 sticky top 也依赖 --hot-top，所以启动和任意 resize 都要量一次，不能只量热榜
   fitHot();
@@ -10009,6 +10047,13 @@ setInterval(refreshPool, 10000);
   document.querySelectorAll('.rail-item').forEach(b=>{
     b.onclick = ()=> navTo(b.dataset.nav || 'copy');
   });
+  // 左上角 logo：点一下回到单图（工作台落地页），键盘回车/空格同样可用。
+  // 注意本段 IIFE 里的 $ 是 getElementById（只收裸 id），不是全局的 querySelector 封装。
+  const railLogo = document.querySelector('#railLogo');
+  if (railLogo){
+    railLogo.onclick = ()=> navTo('single');
+    railLogo.onkeydown = (e)=>{ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); navTo('single'); } };
+  }
   let saved = '';
   try{ saved = sessionStorage.getItem('iw_nav') || ''; }catch(e){}
   navTo(P[saved] ? saved : 'copy', true);
