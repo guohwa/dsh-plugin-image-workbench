@@ -8832,7 +8832,7 @@ setInterval(refreshPool, 10000);
 
   function applyUpgrade(oldBoot){
     goBtn.textContent = '下载中…';
-    setStep('正在下载约 16MB 的完整安装包，网络慢时要十几秒甚至更久，期间不用做任何操作。', 'busy');
+    setStep('正在下载安装包（约 4MB），通常一两秒就好，期间不用做任何操作。', 'busy');
     var t0 = Date.now();
     var sec = setInterval(function(){
       var n = Math.round((Date.now() - t0) / 1000);

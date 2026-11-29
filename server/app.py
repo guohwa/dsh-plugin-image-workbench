@@ -918,6 +918,14 @@ _TARBALL_BASES = (
     "https://registry.npmmirror.com/dsh-plugin-image-workbench/-/dsh-plugin-image-workbench-{}.tgz",
     "https://registry.npmjs.org/dsh-plugin-image-workbench/-/dsh-plugin-image-workbench-{}.tgz",
 )
+# 升级包里缺了这些就不许写盘：镜像 CDN 偶发返回残缺包（2026-11-29 实际踩到 25/37 文件），
+# 少了 host.js/client.js，重启后旧宿主把代码盖回去，用户要反复重试才升得上去。
+# 这些是「缺一不可」的外壳和入口；少 scripts/ 不至于让插件起不来，但一起校验上更保险。
+_UPGRADE_REQUIRED = (
+    "host.js", "client.js", "package.json",
+    "server/app.py", "server/static/index.html", "server/changelog.json",
+    "server/update-manifest.json", "scripts/release-check.py",
+)
 _MANIFEST_BASES = (
     "https://cdn.jsdelivr.net/npm/dsh-plugin-image-workbench@{}/server/update-manifest.json",
     "https://unpkg.com/dsh-plugin-image-workbench@{}/server/update-manifest.json",
@@ -1155,15 +1163,28 @@ async def _apply_delta(latest: str) -> JSONResponse | None:
 
 
 async def _fetch_tarball(ver: str) -> bytes:
-    """取 npm 整包。镜像优先、官方源兜底，都失败返回空。"""
+    """取 npm 整包。镜像优先、官方源兜底。
+
+    镜像 CDN 偶发返回「状态码 200 但内容残缺」的包（2026-11-29 实际踩到：
+    npmmirror 只回了 25/37 个文件，缺 host.js/client.js）。所以这里不能只看
+    200 就用：解不开、或缺关键文件的包一律当失败，自动换下一个源重试。
+    """
     import httpx
     async with httpx.AsyncClient(trust_env=False, timeout=90, follow_redirects=True) as c:
         for tpl in _TARBALL_BASES:
             try:
                 r = await c.get(tpl.format(ver))
-                if r.status_code == 200 and r.content and len(r.content) <= _MAX_TARBALL:
+                if r.status_code != 200 or not r.content or len(r.content) > _MAX_TARBALL:
+                    continue
+                # 当场验完整：能解开且关键文件齐全才收，残缺则换个源
+                with tarfile.open(fileobj=io.BytesIO(r.content), mode="r:gz") as tf:
+                    names = {n.split("/", 1)[1] for n in tf.getnames() if "/" in n}
+                if all(k in names for k in _UPGRADE_REQUIRED):
                     return r.content
-            except Exception:
+                print(f"[升级] {tpl.format(ver)} 返回的包不完整"
+                      f"（{len(names)} 个文件，缺 {[k for k in _UPGRADE_REQUIRED if k not in names][:3]}），换下一个源")
+            except Exception as e:
+                print(f"[升级] 下载源失败 {tpl.split('/')[2]}：{type(e).__name__}")
                 continue
     return b""
 
@@ -1241,6 +1262,20 @@ async def _apply_full(latest: str) -> JSONResponse:
             files[rel] = f.read_bytes()
         if not files:
             return JSONResponse({"ok": False, "error": "包里没有可覆盖的代码文件，已放弃"}, status_code=502)
+
+        # 关键文件必须齐全才允许写盘。镜像 CDN 偶发返回「状态码 200 但内容残缺」的包
+        # （2026-11-29 实际踩到：只有 25 个可升级文件，缺 host.js / client.js / scripts），
+        # 光核对版本号会漏掉——写一半就重启，host.js 还是旧的，重启后旧宿主把代码盖回去，
+        # 用户看到的就是「重启了但没升级」，要重试几次才成功。缺关键文件一律不写盘不重启，
+        # 明确报错让用户重试，下次会换另一个源。
+        missing = [k for k in _UPGRADE_REQUIRED if k not in files]
+        if missing:
+            return JSONResponse(
+                {"ok": False,
+                 "error": "安装包不完整（缺 " + "、".join(missing[:4]) +
+                          ("等 %d 个文件" % len(missing) if len(missing) > 4 else "") +
+                          "），未改动任何文件，请稍后重试换个下载源"},
+                status_code=502)
 
         n, backup = _write_code_files(files, LAB / "workbench" / "backup")
         return JSONResponse({"ok": True, "from": VERSION, "to": latest, "delta": False,

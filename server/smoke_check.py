@@ -1806,9 +1806,18 @@ ok('/health 带进程启动标识，重启等待确认进程真的换过',
    and 'd.boot !== oldBoot' in _src_html,
    'package.json 写盘后版本号已是新的、旧进程还没退，只看版本号会提前刷新看到旧代码')
 ok('下载阶段有明确进度文案，不让用户以为卡住或提前重启',
-   '正在下载约 16MB 的完整安装包' in _src_html
+   '正在下载安装包（约 4MB）' in _src_html
    and 'setInterval(function(){' in _src_html
-   and '已等 ' in _src_html)
+   and '已等 ' in _src_html,
+   '包实际约 4MB（vendor 不进包），旧文案写 16MB 让用户以为没下完就重启了')
+ok('镜像返回残缺包时自动换源，缺关键文件不写盘不重启',
+   '_UPGRADE_REQUIRED = (' in _src_app
+   and 'missing = [k for k in _UPGRADE_REQUIRED if k not in files]' in _src_app
+   and '安装包不完整' in _src_app
+   and 'all(k in names for k in _UPGRADE_REQUIRED)' in _src_app
+   and '换下一个源' in _src_app,
+   'npmmirror 曾返回 200 但只含 25/37 文件的残缺包（缺 host.js/client.js），'
+   '写一半就重启→旧宿主盖回代码→反复升级；现在下载阶段就验完整并换源')
 ok('热榜视图保留同步时间、八个平台、按日快照和来源状态',
    all(k in app._hotv_view({'v': 2, 'updatedAt': '2026-11-26 10:00',
                             'byDate': {'2026-11-26': []}, 'sources': []})
