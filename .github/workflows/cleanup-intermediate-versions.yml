@@ -1,0 +1,72 @@
+name: Cleanup intermediate versions
+
+# 一次性清理 1.1.59~1.1.132 中间版本（用户 2026-11-29 明确要求）：
+#   保留 1.1.58 及之前、1.1.133；中间这些标成无效。
+# npm 不允许删除已发布版本，用 deprecate 标废弃；Gitee 的 tag 显式删除。
+# GitHub Release/tag 已用 gh 命令在本地删除，不在本 workflow 内。
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: '输入 CLEANUP 确认执行（防误触发）'
+        required: true
+        default: ''
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      - name: 确认令牌
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "CLEANUP" ]; then
+            echo "::error::confirm 必须是 CLEANUP，当前是 '$CONFIRM'，拒绝执行"
+            exit 1
+          fi
+
+      # npm deprecate：1.1.109 和 1.1.120~1.1.132，共 14 个。
+      # deprecate 后这些版本在 npm 上显示废弃警告，按包名安装仍只拿 latest=1.1.133。
+      - name: npm 废弃中间版本
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -e
+          NAME=$(node -p "require('./package.json').name")
+          VERSIONS="1.1.109 1.1.120 1.1.121 1.1.122 1.1.123 1.1.124 1.1.125 1.1.126 1.1.127 1.1.128 1.1.129 1.1.130 1.1.131 1.1.132"
+          MSG="该版本已废弃，属于 1.1.59~1.1.132 中间版本，请勿使用；请安装 1.1.133 或更早的稳定版本。"
+          for v in $VERSIONS; do
+            echo "deprecate $NAME@$v"
+            npm deprecate "$NAME@$v" "$MSG"
+          done
+
+      # Gitee 镜像：同步工作流只 push 不删，这里显式删除远端 tag。
+      - name: 删除 Gitee 中间版本 tag
+        env:
+          GU: ${{ secrets.GITEE_USER }}
+          GT: ${{ secrets.GITEE_TOKEN }}
+          GR: ${{ secrets.GITEE_REPO }}
+        run: |
+          set -e
+          if [ -z "$GT" ] || [ -z "$GU" ]; then
+            echo "::error::未配置 GITEE_USER / GITEE_TOKEN"
+            exit 1
+          fi
+          REPO="${GR:-dsh-plugin-image-workbench}"
+          git remote add gitee "https://${GU}:${GT}@gitee.com/${GU}/${REPO}.git"
+          TAGS="v1.1.109 v1.1.120 v1.1.121 v1.1.122 v1.1.123 v1.1.124 v1.1.125 v1.1.126 v1.1.127 v1.1.128 v1.1.129 v1.1.130 v1.1.131 v1.1.132"
+          for t in $TAGS; do
+            echo "delete gitee tag $t"
+            git push gitee --delete "$t" || echo "skip $t (not found or already deleted)"
+          done
+          echo "Gitee 中间版本 tag 清理完成"
