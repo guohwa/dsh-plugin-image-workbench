@@ -17,7 +17,7 @@
 "size": 15824
 },
 "package.json": {
-"sha1": "62e06d3f353e77f86e6c54399437078c6460a1e2",
+"sha1": "70d418fc7f0c12b7170ec292bca0f28f151b9b71",
 "size": 1781
 },
 "scripts/fetch-style-images.mjs": {
@@ -57,8 +57,8 @@
 "size": 902
 },
 "server/app.py": {
-"sha1": "2c3c26b82628801fdf8b02a4859487cf5cfede95",
-"size": 275851
+"sha1": "e9d6a90b0f95a208b46af7a048cf5336c966e27c",
+"size": 278245
 },
 "server/catalog.json": {
 "sha1": "e1103e8410cb2c4bdeb6cb36978f8a56b0cdbd81",
@@ -69,8 +69,8 @@
 "size": 4986
 },
 "server/changelog.json": {
-"sha1": "cc91af5a3a8fc0ab700a3ad2c0f134fdeeb93ee8",
-"size": 70711
+"sha1": "a30afb511cf8c9903bd7b5d7a29d8abef45c35aa",
+"size": 70164
 },
 "server/composer.py": {
 "sha1": "9341f1b5228cd5602eff4d92ed98f76ecd8f407f",
@@ -125,8 +125,8 @@
 "size": 61
 },
 "server/smoke_check.py": {
-"sha1": "4e7e4002e5c70ff7174e2814669436af66e05fd2",
-"size": 229005
+"sha1": "d67b6cb861095befb28071b890f61ec0b3520044",
+"size": 230143
 },
 "server/static/access.html": {
 "sha1": "277bcca42bb5ba255547ff2572c9777a8ea930f2",
@@ -153,5 +153,5 @@
 "size": 4709
 }
 },
-"version": "1.1.137"
+"version": "1.1.138"
 }

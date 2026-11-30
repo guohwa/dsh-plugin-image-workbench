@@ -591,6 +591,12 @@ ok('升级走整包（增量实现保留可切回）',
                                  '_apply_full', '_write_code_files'))
    and 'await _apply_full(latest)' in _src_app
    and 'await _apply_delta(latest)' not in _src_app)
+ok('写盘成功后端自己安排重启，不等页面补发请求（下载十几秒里用户刷新/关窗，重启就永远发不出来）',
+   'async def _bye():' in _src_app
+   and 'await asyncio.sleep(1.5)' in _src_app
+   and 'os._exit(0)' in _src_app
+   and _src_app.index('async def _bye():') > _src_app.index('if resp.status_code == 200:'),
+   '升级靠页面回头调 /api/upgrade/restart 才重启，页面一断升级就卡在「写盘成功、版本号不动」')
 ok('有新版本时两处红点 + 主动补推（首屏/10 分钟/切回页面）',
    all(x in _src_html for x in ('id="railSetDot"', 'id="setUpdateDot"',
                                 'function setDots(on)', 'function pushOnce(v)',
@@ -1869,9 +1875,16 @@ ok('运行时脚本缺失时后端从插件包自愈拷回，不再只认一个�
    and app._hotv_js() == app._HOTV_JS
    and 'def _hotv_js()' in _src_app
    and '_pkg_dirs()' in _src_app[_src_app.index('def _hotv_js()'):_src_app.index('async def _hotv_refresh')]
-   and 'js = _hotv_js()' in _src_app
+   and 'js = await _hotv_ensure_js()' in _src_app
    and _src_app.count('_HOTV_JS.as_posix()') == 0,
    '新电脑从旧版升上来，运行时副本可能没有 trends/；后端要能从包本体补回')
+ok('包目录也找不到时（运行时=包目录会被去重排除的宿主），最后从 CDN 补回热榜脚本',
+   'async def _hotv_ensure_js()' in _src_app
+   and 'js = _hotv_js()' in _src_app[_src_app.index('async def _hotv_ensure_js()'):]
+   and '_fetch_one_file(c, ver, "server/trends/" + name, sem)' in _src_app
+   and 'b"export" in b' in _src_app
+   and 'ver == "unknown"' in _src_app[_src_app.index('async def _hotv_ensure_js()'):_src_app.index('async def _hotv_refresh')],
+   '有的宿主运行时=包目录，安装器又没拷 trends 子目录，本机一份副本都没有；不联网兜底热榜就永远起不来')
 
 # 主体包瘦身：uv.exe 30 MB（压缩后 14 MB）不是主体的一部分，按需下载/复用即可。
 _pkg_files_now = _pkg_json.get('files') or []

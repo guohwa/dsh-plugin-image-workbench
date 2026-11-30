@@ -1230,6 +1230,14 @@ async def api_upgrade_apply():
                             status_code=500)
     if resp.status_code == 200:
         _UPGRADE_CACHE.update({"at": 0.0, "data": None, "ttl": 0.0})
+        # 写盘成功就自己安排重启，不再等页面回头调 /api/upgrade/restart：
+        # 下载要十几秒，用户等不及刷新了页面或关了弹窗，那次请求就永远发不出来，
+        # 结果是代码写进去了、进程还是旧的，版本号不动，看着像「升了很多次都升不上去」
+        # （2026-11-30 实际踩到）。延迟 1.5 秒，让这次响应先发到浏览器。
+        async def _bye():
+            await asyncio.sleep(1.5)
+            os._exit(0)
+        asyncio.create_task(_bye())
     return resp
 
 
@@ -3029,10 +3037,46 @@ def _hotv_js() -> Path:
     return _HOTV_JS
 
 
+async def _hotv_ensure_js() -> Path:
+    """热榜脚本最后兜底：本机任何副本都没有时，直接从 CDN 把三个脚本拉回来。
+
+    为什么要这一层：_hotv_js 的自愈靠「从插件包目录拷回」，但有的宿主结构是
+    运行时 = 包目录（app.py 直接跑在包的 server/ 里），包目录会被 _pkg_dirs 的
+    去重排除；安装器若没把 server/trends 子目录拷出来（2026-11-30 新电脑实际
+    踩到），本机就一份副本都没有，报错后再也起不来。npm 包里始终自带这三个
+    脚本，联网就能从 jsdelivr / unpkg 拉回，写进运行时后照常走原路径。
+    """
+    js = _hotv_js()
+    if js.is_file():
+        return js
+    ver = VERSION
+    if not ver or ver == "unknown":
+        return js
+    try:
+        import httpx
+
+        sem = asyncio.Semaphore(3)
+        async with httpx.AsyncClient(trust_env=False, timeout=20, follow_redirects=True) as c:
+            blobs = await asyncio.gather(*[
+                _fetch_one_file(c, ver, "server/trends/" + name, sem)
+                for name in _HOTV_JS_FILES])
+        # CDN 偶尔回一份 200 的错误页：脚本都是 ES module，拿「有 export」当最低校验
+        if not all(b and b"export" in b for b in blobs):
+            print("[热榜] CDN 补脚本没拿全（可能版本还没同步到 CDN），放弃写入")
+            return js
+        _HOTV_JS.parent.mkdir(parents=True, exist_ok=True)
+        for name, raw in zip(_HOTV_JS_FILES, blobs):
+            (_HOTV_JS.parent / name).write_bytes(raw)
+        print(f"[热榜] 运行时脚本缺失，已从 CDN（v{ver}）补齐")
+    except Exception as exc:
+        print(f"[热榜] 从 CDN 补脚本失败：{type(exc).__name__}: {exc}")
+    return js
+
+
 async def _hotv_refresh(force: bool):
     """调用本插件自带的数据层抓热榜；脚本自己写 hot.json，这里只读返回的视图。"""
     async with _HOTV_LOCK:
-        js = _hotv_js()
+        js = await _hotv_ensure_js()
         if not js.is_file():
             raise RuntimeError("找不到自带热榜数据层：" + str(js))
         node = _find_node()
