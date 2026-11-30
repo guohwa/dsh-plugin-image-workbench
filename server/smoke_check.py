@@ -189,6 +189,7 @@ ok('版本比较：按数字段比，预发布版低于同号正式版',
 _src_pool = (ROOT / 'pool.py').read_text(encoding='utf-8')
 _src_html = (ROOT / 'static' / 'index.html').read_text(encoding='utf-8')
 _src_app = (ROOT / 'app.py').read_text(encoding='utf-8')
+_src_lib = (ROOT / 'prompt_lib.py').read_text(encoding='utf-8')
 # 多开会话时两个执行层会把同一批任务各跑一遍、进度文件互相覆盖（2026-11-27 事故）
 ok('执行层单实例互斥（端口占位，第二个实例不接任务）',
    '_acquire_instance_lock' in _src_app
@@ -1035,6 +1036,46 @@ try:
     ok('未知系列明确报错不静默回默认',
        client.post('/api/prompt/build',
                    json={'series': 'nope', 'flavor': 'cat'}).json().get('ok') is False)
+
+    # 系列表扩容：一个系列一套题材语法，字段释义必须跟着系列换，不能全都是「发色/发饰」
+    _sids = {x.get('id'): x for x in (pc.get('series') or [])}
+    ok('系列表四套齐：波普少女 / 复古旅行 / 等距微缩 / 新中式水墨',
+       {'pop-food-girl', 'vintage-travel', 'iso-diorama', 'ink-wash'} <= set(_sids),
+       '/'.join(_sids.keys()))
+    ok('每个系列都备够主题，且六个参数槽齐全',
+       all(len(x.get('flavors') or []) >= 6 and len(x.get('fields') or []) == 6
+           for x in _sids.values()),
+       str({k: len(v.get('flavors') or []) for k, v in _sids.items()}))
+    _tv = client.post('/api/prompt/build',
+                      json={'series': 'vintage-travel', 'flavor': 'kyoto',
+                            'shot': 'frame', 'tone': 'warm'}).json()
+    ok('旅行海报：地名进画面，画框档与暖旧纸档都落到提示词',
+       bool(_tv.get('ok')) and 'Kyoto' in _tv.get('prompt', '')
+       and 'cream paper border' in _tv.get('prompt', '')
+       and 'aged paper tone' in _tv.get('prompt', '')
+       and '[' not in _tv.get('prompt', '') and '[' not in _tv.get('prompt_zh', ''))
+    _iso = client.post('/api/prompt/build',
+                       json={'series': 'iso-diorama', 'flavor': 'konbini',
+                             'shot': 'macro', 'tone': 'night'}).json()
+    ok('等距微缩：场景名进提示词，微距与夜灯档生效',
+       bool(_iso.get('ok')) and 'Convenience Store' in _iso.get('prompt', '')
+       and 'top-down macro crop' in _iso.get('prompt', '')
+       and 'Night mood' in _iso.get('prompt', ''))
+    _ink = client.post('/api/prompt/build',
+                       json={'series': 'ink-wash', 'flavor': 'mountain',
+                             'shot': 'album', 'tone': 'dense'}).json()
+    ok('水墨：留白与朱印写进模板，册页与浓墨档生效',
+       bool(_ink.get('ok')) and 'seventy percent' in _ink.get('prompt', '')
+       and 'album leaf' in _ink.get('prompt', '')
+       and 'Dense dark ink' in _ink.get('prompt', '')
+       and '七成留白' in _ink.get('prompt_zh', ''))
+    ok('三套新系列没有「人物」维度，前端不该空占一列',
+       all(_sids.get(k, {}).get('genders') == []
+           for k in ('vintage-travel', 'iso-diorama', 'ink-wash')))
+    ok('主色 1/2/3 个都说成人话，不留语法残渣',
+       prompt_studio._palette(['A']) == 'A'
+       and prompt_studio._palette(['A', 'B']) == 'A and B'
+       and prompt_studio._palette(['A', 'B', 'C']) == 'A, B and C')
     _bm = client.post('/api/prompt/batch', json={'flavor': 'matcha-pudding', 'count': 2}).json()
     _bm_items = _bm.get('items') or []
     _bg = client.post('/api/prompt/batch',
@@ -2766,6 +2807,330 @@ ok('预览栏两个下载按钮与多图页同一套结构与尺寸',
    and "fetch('/api/zip'" in _html
    and 'function paintDl(' in _html,
    '两个下载按钮要和多图页一致：当前图走 history download，全部走 /api/zip')
+# 2026-11-30：预览「经常没加载出来」。两个原因叠一起：
+# ① 任务先置 done、历史记录几毫秒后才写（写完还要回查号池补账号），前端拿到 done 立刻加载就撞 404；
+# ② 旧代码一遇 onerror 就把整个图框换成一行死字，「点一下重试」根本没挂事件，点了没反应。
+ok('预览失败不再卡死：先自动退避重试，最后留一个真能点的重新加载',
+   'function retryPreview(' in _html
+   and "img.setAttribute('data-try'" in _html
+   and '450 * n' in _html
+   and "'r=' + n" in _html
+   and 'box.appendChild(again)' in _html
+   and '这张预览没加载出来，点一下重试' not in _html,
+   '一次瞬时 404 就把预览框换成死文字，只能翻到别的张再翻回来')
+ok('预览图复用同一个 img 节点，轮询不再掐断在途请求',
+   "var img = cover.querySelector('img');" in _html
+   and "if (!img){" in _html
+   and "img.setAttribute('data-want', want)" in _html
+   and "img.getAttribute('data-want') !== want" in _html,
+   '每 2 秒重建 img 会让同一张图反复重新下载，撞失败的概率翻倍')
+# 2026-11-30：中英文都要能手改。英文卡片正文从 <pre> 换成 textarea，改动直接写回
+# it.prompt，复制英文 / 生成图片 / 导出用的都是手改后的版本；中文骨架同理，默认取框里的值。
+ok('英文提示词卡片就是输入框，改完直接生效',
+   "ta.className = 'pg-item-b pg-ta'" in _html
+   and 'ta.oninput = function(){' in _html
+   and "it.prompt = ta.value.replace(/\\r\\n?/g, '\\n')" in _html
+   and 'it.hand = true;' in _html
+   and "m.textContent = '已手改';" in _html
+   and 'function fitTextarea(' in _html
+   and '<pre class="pg-item-b">' not in _html,
+   '只能复制出去改再粘回来，等于没支持手改')
+ok('中文骨架也是输入框，复制取框里的内容',
+   '<textarea class="pg-out pg-ta pg-zh" id="pgZh"' in _html
+   and "zh.value = S.items.map(function(it){ return it.prompt_zh || ''; }).join('\\n\\n');" in _html
+   and "if (t && t.value) return t.value.replace(/\\r\\n?/g, '\\n');" in _html
+   and 'function fitZh(' in _html
+   and "el('pgZh').value = '';" in _html,
+   '中文骨架还是只读 div，改两个字得先复制到记事本')
+ok('有手改内容时重新拼提示词必须先确认',
+   "if (S.items.some(function(x){ return x.hand; })" in _html
+   and '重新拼提示词会覆盖你手改过的内容' in _html,
+   '点一下「生成提示词」就把手改的内容静默覆盖掉')
+# 2026-11-30：用户要「手改后能另存 / 自己建系列、往里加提示词」。
+# 做成收藏夹（标题 + 成品句子），不做模板编辑器：不碰 build()，
+# 所以不存在占位符写坏、三色失效、内置系列被覆盖那一串风险。
+ok('我的提示词只存标题和成品，不碰内置模板',
+   'def save_items(' in _src_lib
+   and 'import prompt_studio' not in _src_lib
+   and 'image-workbench' in _src_lib
+   and 'prompt-studio' in _src_lib,
+   '收藏夹要是也走模板，用户改坏会连带内置四个系列一起坏')
+ok('收藏夹落盘走临时文件替换并每日备份',
+   'os.replace(tmp, path)' in _src_lib
+   and "strftime('%Y%m%d')" in _src_lib
+   and 'library-' in _src_lib
+   and 'json.tmp' in _src_lib,
+   '直接覆盖写，断电或崩溃会留半截 json，整库读不出来')
+ok('收藏夹接口齐全：读 / 存 / 改 / 删 / 分组 / 抄内置',
+   all(x in _src_app for x in (
+       '@app.get("/api/prompt/lib")',
+       '@app.post("/api/prompt/lib/save")',
+       '@app.post("/api/prompt/lib/item")',
+       '@app.post("/api/prompt/lib/drop")',
+       '@app.post("/api/prompt/lib/group")',
+       '@app.post("/api/prompt/lib/copy")'))
+   and 'prompt_studio.build({"series"' in _src_app,
+   '抄内置系列得逐条真拼一次，抄模板等于又给用户一个能改坏的入口')
+ok('工坊里能存：下拉最后一项是入口，结果区有存起来',
+   '＋ 我的提示词…' in _html
+   and "lib.value = '__lib__'" in _html
+   and 'id="pgSave"' in _html
+   and 'id="pLibDlg"' in _html
+   and 'id="pSaveDlg"' in _html,
+   '存起来的入口要是藏进设置，用户根本找不到')
+ok('收藏里调出来的条目走原有出图链路，不另写一套',
+   'function libUse(' in _html
+   and 'lib: true' in _html
+   and "if (it.lib) return '我的提示词'" in _html
+   and 'render([{name:' in _html,
+   '另写一条出图链路，预览 / 停止 / 下载三样都得再实现一遍')
+ok('保存弹窗先弹出再补分组，隐藏的标签行不会留着',
+   'if (!dlg.open) dlg.showModal();' in _html
+   and 'refreshLibQuiet(function(){ paintSaveGroups(); })' in _html
+   and '#pSaveDlg label[hidden]{display:none}' in _html,
+   '等接口回来才 showModal 会有一秒像没点上；label{display:block} 会压过 [hidden]')
+# 2026-11-30 第二轮：内置系列挪到最上面、分组下能自己加条目、内置条目要能看全prompt
+_lib_built_at = _html.find("h1.textContent = '内置系列 · 只读'")
+_lib_mine_at = _html.find("h2.textContent = '我的分组'")
+ok('内置系列排在「我的分组」上面，自己的分组才是要经营的部分',
+   _lib_built_at >= 0 and _lib_mine_at > _lib_built_at,
+   '内置系列压在下面，用户先看到的是一排空分组，找不到能抄的东西')
+ok('侧栏「我的分组」下面就有新建分组入口，输入框就地长出来',
+   "add.className = 'plib-add'" in _html
+   and '＋ 新建分组' in _html
+   and 'side.insertBefore(inp, btn)' in _html
+   and 'inp.id = \'plibNewInp\'' in _html,
+   '入口放在右上角离分组列表十几厘米，建完还得回头找；用原生 prompt 又会挡页面')
+ok('分组里能自己新增一条：只要标题 + 提示词，Ctrl+Enter 也能存',
+   'function libAddItem(' in _html
+   and "art.id = 'plibEditCard'" in _html
+   and 'libPost(\'/api/prompt/lib/save\'' in _html
+   and "ev.ctrlKey || ev.metaKey" in _html,
+   '自己想写一条得先假装生成再存，等于绕两圈')
+ok('新增一条的输入区给足高度，不是三行小框',
+   '.plib-edit textarea{min-height:280px' in _html,
+   '提示词动辄上百词，三行框写起来只能盲滚')
+ok('内置条目能看完整中英提示词，点开才拼、拼过就缓存',
+   '@app.get("/api/prompt/lib/builtin")' in _src_app
+   and 'function getBuiltin(' in _html
+   and 'LIB.built[sid] = map' in _html
+   and '英文提示词 · 直接可出图' in _html
+   and '中文骨架' in _html,
+   '只给一个标题等于让用户闭着眼选，抄不到也改不了')
+ok('内置条目存一份会先弹框选分组，不再静默落进未分组',
+   'function builtinSave(' in _html
+   and 'openSaveOne({' in _html
+   and 'function openSaveOne(' in _html
+   and 'LIB.pending = o;' in _html,
+   '存完找不着，也换不了组，用户以为收藏夹只有未分组')
+ok('编辑卡的分组下拉钉住宽度与内边距，字不会被裁成一条缝',
+   '.plib-edit-row select{flex:0 0 auto;min-width:118px' in _html
+   and 'padding:0 8px;font-size:11.5px' in _html,
+   '全局 select 有 padding:9px 11px，叠 27px 高后内容区只剩 7px，文字被横向切掉')
+ok('列表卡片钉住 flex-shrink，展开后正文不被压回收起高度',
+   '.plib-list>.plib-it{flex:0 0 auto}' in _html,
+   'flex 列里的 overflow:hidden 卡片 min-height 会算成 0，展开也只显示前几行')
+# 2026-11-30 第九轮：条目要能改正文、能挪组；未分组只当临时落点
+ok('条目上的「编辑」能改标题、改正文、换分组，不用删了重存',
+   "function libEditItem(" in _html
+   and "miniBtn('编辑'" in _html
+   and 'plib-edit-box' in _html
+   and '{group: gid, id: it.id, title: title, prompt: prompt, to_group: to,' in _html
+   and 'prompt_zh: taZh.value.trim()' in _html,
+   '从内置存过来或自己写错的条目全被锁死，只能删掉重来')
+ok('点编辑是原地变身，不在下面再长一份副本',
+   "art.classList.add('editing')" in _html
+   and "art.classList.remove('editing')" in _html
+   and '.plib-it.editing .plib-it-h,.plib-it.editing .plib-it-b,' in _html
+   and '.plib-it.editing .plib-it-zh{display:none}' in _html,
+   '上下两份标题和正文，用户分不清哪个是真的，看着像 bug')
+ok('中文骨架跟着存：库和接口都带 prompt_zh',
+   '"prompt_zh": _clean_prompt' in _src_lib
+   and 'prompt_zh=None' in _src_lib
+   and 'prompt_zh: str = ""' in _src_app
+   and 'prompt_zh: str | None = None' in _src_app
+   and '"prompt_zh": it.prompt_zh' in _src_app,
+   '只存英文，中文骨架存完就没了，回来还得自己重敲一遍')
+ok('三个保存入口都把中文骨架传上去',
+   'prompt_zh: taZh.value.trim()' in _html          # 手写一条
+   and 'prompt_zh: pend.prompt_zh' in _html         # 内置另存一份
+   and 'prompt_zh: one ? zhNow : (it.prompt_zh' in _html   # 工坊存起来
+   and 'prompt_zh: zhOfItems()' in _html,           # 更新这条
+   '入口漏一个，那条路存出来的就还是半截数据')
+ok('载入工坊时把中文骨架一起带回去',
+   "prompt_zh: it.prompt_zh || ''" in _html
+   and "prompt_zh: one.prompt_zh || ''" in _html,
+   '载入后中文框显示「还没有内容」，用户以为收藏时丢了')
+ok('切系列绝不丢右侧提示词和预览，无论是否出图，也不打断提交循环',
+   'var items = S.items.slice();' in _html
+   and 'for (var i = 0; i < items.length; i++)' in _html
+   and "if (!S.gen) resetOut();" not in _html
+   and "say(S.gen ? '已切换系列，正在出的图和右侧提示词都保留' : '已切换系列，右侧提示词和预览已保留');" in _html,
+   '切一下系列就把攒好的提示词和预览清空；或出图到一半换系列把图打断')
+ok('内置条目点标题行任意位置都能展开提示词，按钮不会连开两次',
+   "art.className = 'plib-it plib-builtin';" in _html
+   and "e.target.closest('button')" in _html
+   and '.plib-builtin>.plib-it-h{cursor:pointer}' in _html,
+   '只给粗体标题绑了点击，后面那串英文名和配色点了没反应')
+ok('内置条目正文底下的带走按钮说清去向：载入生图 / 存进我的提示词',
+   "miniBtn('载入生图'" in _html
+   and "miniBtn('存进我的提示词'" in _html,
+   '叫「载入到工坊」分不清是载进提示词工坊还是载进生图区')
+ok('存档接口把新条目的 id 带回来，工坊才知道下次该更新哪几条',
+   '"items": [{"id": x["id"], "title": x["title"]} for x in clean]' in _src_lib
+   and 'res.items.length === srcIdx.length' in _html
+   and "if (it) it.ref = {kind: 'mine', gid: gid, id: saved.id," in _html,
+   '生成 3 条存一次、改完再存，没有落点就又叠出 3 条')
+ok('内置载入存过一次也不改来源，下回还是另存，内置原件永远不动',
+   "if (!pend && !(ref && ref.kind === 'builtin')" in _html,
+   '内置载入存一次就被当成自己的条目，用户以为改的是内置原件')
+ok('整组载入后「存起来」= 整组写回原条目，不再叠加新的',
+   "if (allMine){ saveMineGroup(); return; }" in _html
+   and 'function saveMineGroup()' in _html
+   and "return '更新这组';" in _html
+   and "x.ref && x.ref.kind === 'mine'" in _html,
+   '改完一存又多出 N 条重复的，收藏夹越攒越乱')
+ok('内置条目永远走「另存」，整组更新这条路碰不到内置原件',
+   "ref.kind === 'builtin'" in _html
+   and "x.ref && x.ref.kind === 'mine'" in _html,
+   '内置模板被覆盖就毁了所有用户的可复用件')
+ok('分组工具条上有「整组载入」，把这一组一次铺成多条，效果同一次生成 N 条',
+   'id="plibUseAll"' in _html
+   and 'function libUseGroup(g, items)' in _html
+   and 'render(rows,' in _html
+   and 'LIB.shown = items;' in _html
+   and 'el(\'plibUseAll\').onclick' in _html,
+   '一条条点「载入」太慢；整组载入载的不是眼前这份列表，搜完再点会多带一批')
+ok('整组载入在「内置系列」里不出现，只在我的分组上给',
+   'if (useAll) useAll.hidden = true;' in _html
+   and 'useAll.hidden = false;' in _html,
+   '内置 14 条一键铺开会一口气堆出 14 张卡')
+ok('点右侧区域就把滚轮交给条目列表，滚动条跟着走',
+   'id="plibMain"' in _html
+   and 'id="plibList" tabindex="-1"' in _html
+   and 'function libWheel(e)' in _html
+   and "addEventListener('wheel', libWheel, {passive: false})" in _html
+   and 'LIB.wheelGrab = true;' in _html
+   and 'if (!inMain && (inSide || !LIB.wheelGrab)) return;' in _html,
+   '嵌入面板里鼠标停在滚动条或标题行时，原生滚轮不带动右侧列表')
+ok('左栏分组栏不被右侧滚轮抢走，输入框里照旧自己滚',
+   "t.closest('input, select, textarea, pre')" in _html
+   and 'LIB.wheelGrab = false;' in _html,
+   '点右之后左边分组栏也滚不动，或输入框里滚不动，就过头了')
+ok('收起态的提示词框不给小滚动条，展开后才允许内部滚',
+   'outline:none;background:transparent;overflow:hidden}' in _html
+   and '.pg-item.open .pg-item-b.pg-ta{overflow:auto}' in _html,
+   '四条提示词四条小滚动条，看着像四个坏掉的框')
+ok('整组载入默认展开每一条，整列只留一条滚动条',
+   "card.className = 'pg-item' + (it.hand ? ' edited' : '') + (it.open ? ' open' : '')" in _html
+   and "tbtn.textContent = it.open ? '收起' : '展开';" in _html
+   and 'shot: S.shot, tone: S.tone, size: \'2:3\', lib: true, open: true,' in _html,
+   '整组载入为了看全部提示词，不该让人再一条条点展开')
+ok('条目卡上面英文、下面中文骨架，两段分开显示',
+   "zhLab.textContent = '中文骨架'" in _html
+   and 'plib-it-zh' in _html
+   and '.plib-it.open .plib-it-zh p{max-height:none' in _html,
+   '两段糊成一片，分不清哪句是哪个语言；或者折叠后中文看不到')
+ok('提示词页排版预览标题下有一句说明，跟多图页那句一模一样',
+   '<p class="hint pg-pv-hint">排版预览，实时查看发布之后移动端排版效果。</p>' in _html
+   and '.pg-card.prev .pg-pv-hint{font-size:11px' in _html,
+   '多图页有这句、提示词页没有，两栏看着不是一个功能')
+ok('提示词页出图进度写到顶栏状态走马灯，用完 20 秒自动收掉',
+   'function topStatus(txt, cls)' in _html
+   and "topStatus('提示词页 · 等待出图…', 'run')" in _html
+   and "topStatus('提示词页 · 生成中 '" in _html
+   and "topStatus('提示词页 · 正在提交…', 'run')" in _html
+   and 'topStatusClear(endTxt)' in _html
+   and 'id="imageStatusWrap"' in _html
+   and ':not(#imageStatusWrap){display:none}' in _html
+   and '.head-acts.prompt-mode .status-marquee{max-width:230px}' in _html,
+   '出图进度只写在按钮和预览栏，顶栏那块一直空着；或写了但提示词页把走马灯藏了，红框还是空的')
+ok('提示词页有会话快照：左侧参数 + 右侧提示词和出的图都存进 localStorage',
+   "var PS_KEY = 'iw_prompt_session'" in _html
+   and 'function savePromptSession()' in _html
+   and 'function loadPromptSession()' in _html
+   and 'function restorePromptSession(d)' in _html
+   and 'localStorage.setItem(PS_KEY, JSON.stringify(snap))' in _html
+   and 'items: S.items || [], out: S.out || [], pvIdx: S.pvIdx || 0' in _html,
+   '刷新页面攒好的提示词和出的图全没了，单图多图却都在')
+ok('快照在目录加载后恢复，且清空时一并抹掉快照，避免刷新又冒回来',
+   'var snap = loadPromptSession();' in _html
+   and 'if (snap) restorePromptSession(snap);' in _html
+   and 'localStorage.removeItem(PS_KEY)' in _html,
+   '恢复太早控件还没建好；或清空后刷新又恢复回来')
+ok('新建分组框填了名字直接点「存起来」也要建组，不能只认回车',
+   'function doSaveInto(gid)' in _html
+   and 'if (!nm) return doSaveInto(el(\'psGroup\').value);' in _html
+   and 'paintSaveGroups(res.group);' in _html,
+   '名字被静默丢掉，存进原来那组，用户以为新建没生效')
+ok('后端改条目会回传最终所在分组，前端才能说清「已挪到 X」',
+   '"group_name": final_g.get("name", "")' in _src_lib,
+   '挪完组只回一个 moved_to，界面只能含糊说保存成功')
+ok('「未分组」标成临时并排在最后，不当正式货架',
+   "isTemp ? '临时' : ''" in _html
+   and "g.id === 'g-default' ? '未分组（临时）'" in _html
+   and '_gs.filter(function(g){ return g.id !== \'g-default\'; })' in _html,
+   '用户以为未分组是正经分组，于是一直往里堆、也不知道能挪走')
+ok('存档默认避开未分组，并记住上次存到哪个组',
+   "if (want === 'g-default' && mine.length && !saved) want = mine[0].id;" in _html
+   and 'iw_lib_save_to' in _html
+   and 'libSaveToSet(gid);' in _html,
+   '存十次十条全落临时组，刷新后也不记得刚才选过谁')
+# 2026-11-30 第十一轮：左栏标题字号 + 改删下放到分组行
+ok('左栏两个分组标题不再是 10.5px 的灰字',
+   '.plib-side h5{margin:9px 6px 4px;font-size:12px' in _html,
+   '「内置系列」「我的分组」是左栏的分区标题，比条目还小就分不出层级')
+ok('分组的改 / 删挂在行上，工具条只剩新增一条',
+   "ren.textContent = '改'" in _html
+   and "del.textContent = '删'" in _html
+   and "ops.className = 'plib-g-ops'" in _html
+   and 'id="plibRename"' not in _html
+   and 'id="plibDrop"' not in _html,
+   '右上角一排按钮看不出管的是左栏，还和「新增一条」抢位置')
+ok('改 / 删浮在行尾不参与排版，长分组名不会被压成省略号',
+   '.plib-g-ops{position:absolute;right:4px' in _html
+   and '.plib-g.has-ops:hover>i' in _html,
+   '按钮挤进布局流后，名字一长就被压缩截断')
+ok('分组改名就地长在那一行里，不飞到工具条',
+   "row.replaceChild(inp, main)" in _html
+   and '.plib-g-input{flex:1 1 auto' in _html
+   and 'function askInline(' not in _html,
+   '点分组上的「改」，输入框跑到右上角，视线得横跨整个弹窗')
+# 2026-11-30 第三轮：「存起来」按来源分三种，不能一律新增
+ok('收藏条目载入时带来源标记，内置和自建分开记',
+   "{kind: 'mine', gid: gid, id: it.id" in _html
+   and "{kind: 'builtin', series: s.id, flavor: f.id" in _html
+   and 'ref: ref || null' in _html,
+   '不记来源就分不清「改回原来那条」和「另存一份」')
+ok('按钮上先说清楚这一下会做什么：存起来 / 更新这条 / 另存一份',
+   "function saveLabel()" in _html
+   and "ref.kind === 'mine') return '更新这条'" in _html
+   and "ref.kind === 'builtin') return '另存一份'" in _html
+   and "el('pgSave').textContent = saveLabel();" in _html
+   and "el('pgSave').textContent = '存起来';" in _html,
+   '按钮永远写「存起来」，用户不知道是新增还是覆盖')
+ok('自己的条目载入后点保存 = 原地更新，不新建副本',
+   "if (ref && ref.kind === 'mine'){ saveMine(ref); return; }" in _html
+   and "{group: ref.gid, id: ref.id, prompt: prompt, prompt_zh: zhOfItems()}" in _html,
+   '改一次多一条，收藏夹很快堆成一串近义条目，还得自己删')
+ok('内置条目载入后只能另存，弹窗要写明原件不能改',
+   '这是内置系列的成品句，原件不能改，会另存成你的一条新提示词（英文和中文骨架一起存）。' in _html,
+   '内置模板被覆盖，四个系列就全废了')
+ok('改条目时分组对不上会全局兜底找一次，不莫名其妙报「没这个分组」',
+   '没这条，可能已经被删掉了' in _src_lib
+   and 'for gg in data["groups"]:' in _src_lib,
+   '用户把条目挪过组，载入时记的 gid 就失效了')
+ok('大图弹窗加载失败也会自动重取两次，不留在裂图上',
+   "img.dataset.try = '0';" in _html
+   and 'if (n <= 2 && src)' in _html
+   and '这张图没加载出来，关掉重开试试' in _html,
+   '大图失败后只剩一个裂图，用户不知道是图没了还是没加载完')
+ok('后端在历史记录未落盘时用内存任务兜底出预览 / 成品 / 下载',
+   'def _source_image(' in _src_app
+   and 'img != f"{job_id}.png"' in _src_app
+   and _src_app.count('_source_image(job_id)') >= 3
+   and 'def _job_meta(' in _src_app,
+   '状态已 done 但历史还没写，这一两秒里的预览请求会 404')
 # 2026-11-30：预览栏一进来就写「生成中 / 正在出图…」——根因是 build() 拼提示词时借用了
 # S.busy，render() 顺手 paintPv()，于是把「正在出图」焊死在没出图的状态上，且 finally 后不重绘。
 # 现在忙碌态只认 S.gen（真在轮询这批 job），拼提示词不影响预览。
@@ -2790,8 +3155,8 @@ ok('点「生成图片」按钮有转圈动效，且不被禁用态洗白',
    and "btn.textContent = '生成中 ' + finished + '/' + ids.length" in _html,
    '点了没反馈，用户会以为没点上')
 # 2026-11-30：提示词页页头只露「一键清空 / 停止生图 / 号池」，两个按钮都只作用本页
-ok('提示词页页头只留清空·停止·号池，且只作用本页',
-   '.head-acts.prompt-mode > :not(#resetAll):not(#stopGen):not(.pool-chip){display:none}' in _html
+ok('提示词页页头只留清空·停止·号池·状态，且只作用本页',
+   '.head-acts.prompt-mode > :not(#resetAll):not(#stopGen):not(.pool-chip):not(#imageStatusWrap){display:none}' in _html
    and "(work || name === 'copy' || name === 'prompt')" in _html
    and "headActs.classList.toggle('prompt-mode', name === 'prompt')" in _html
    and "if (window.currentNav === 'prompt'){ if (window.iwPromptReset) window.iwPromptReset(); return; }" in _html

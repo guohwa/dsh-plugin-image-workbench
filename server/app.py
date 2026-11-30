@@ -39,6 +39,7 @@ import imaging
 import pool as pool_mod
 import pool_admin
 import pool_service
+import prompt_lib
 import prompt_studio
 import recommend as recommend_mod
 from starlette.concurrency import run_in_threadpool
@@ -1338,6 +1339,160 @@ async def api_prompt_batch(body: PromptBuildBody):
     except Exception as e:
         return JSONResponse({"ok": False, "error": f"{type(e).__name__}: {e}"}, status_code=200)
     return JSONResponse(res)
+
+
+# ---------- 我的提示词库 ----------
+# 与上面三个接口是两条通道：那边按模板拼装，这边只存成品句子。
+# 数据在 <DSH_HOME>/image-workbench/prompt-studio/library.json，不进安装包。
+
+class LibItemBody(BaseModel):
+    title: str = ""
+    prompt: str = ""
+    prompt_zh: str = ""     # 中文骨架，同一句的中文版，允许空
+    src: str = ""          # 来源说明：系列 · 主题，纯展示
+
+
+class LibSaveBody(BaseModel):
+    group: str = ""
+    items: list[LibItemBody] = Field(default_factory=list)
+
+
+class LibItemOpBody(BaseModel):
+    group: str = ""
+    id: str = ""
+    title: str | None = None
+    prompt: str | None = None
+    prompt_zh: str | None = None   # 传空串是清空，传 null 是不改
+    to_group: str = ""
+
+
+class LibDropBody(BaseModel):
+    group: str = ""
+    id: str = ""           # 带 id 删条目，不带 id 删整个分组
+
+
+class LibGroupBody(BaseModel):
+    op: str = "new"        # new / rename / delete
+    group: str = ""
+    name: str = ""
+
+
+class LibCopyBody(BaseModel):
+    series: str = ""
+
+
+def _lib(fn, *a, **kw):
+    """库操作统一兜异常：磁盘只读、JSON 手改坏了都不该让接口 500。"""
+    try:
+        return JSONResponse(fn(*a, **kw))
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": f"{type(e).__name__}: {e}"},
+                            status_code=200)
+
+
+@app.get("/api/prompt/lib")
+async def api_prompt_lib():
+    return _lib(prompt_lib.overview)
+
+
+@app.post("/api/prompt/lib/save")
+async def api_prompt_lib_save(body: LibSaveBody):
+    items = [{"title": it.title, "prompt": it.prompt, "prompt_zh": it.prompt_zh,
+              "from": it.src}
+             for it in body.items]
+    return _lib(prompt_lib.save_items, body.group, items)
+
+
+@app.post("/api/prompt/lib/item")
+async def api_prompt_lib_item(body: LibItemOpBody):
+    return _lib(prompt_lib.update_item, body.group, body.id,
+                body.title, body.prompt, body.to_group, body.prompt_zh)
+
+
+@app.post("/api/prompt/lib/drop")
+async def api_prompt_lib_drop(body: LibDropBody):
+    if body.id:
+        return _lib(prompt_lib.delete_item, body.group, body.id)
+    return _lib(prompt_lib.delete_group, body.group)
+
+
+@app.post("/api/prompt/lib/group")
+async def api_prompt_lib_group(body: LibGroupBody):
+    op = (body.op or "new").strip()
+    if op == "new":
+        return _lib(prompt_lib.new_group, body.name)
+    if op == "rename":
+        return _lib(prompt_lib.rename_group, body.group, body.name)
+    if op == "delete":
+        return _lib(prompt_lib.delete_group, body.group)
+    return JSONResponse({"ok": False, "error": f"不认识的操作：{op}"}, status_code=200)
+
+
+@app.get("/api/prompt/lib/builtin")
+async def api_prompt_lib_builtin(series: str = ""):
+    """内置系列的成品提示词：现拼现给，前端点开哪条看哪条，不预生成一堆。
+
+    只读浏览，不落库、不改库。用户看上哪条，再走 /save 存进自己的分组。
+    """
+    def _one(sid):
+        cat = prompt_studio.catalog()
+        s = None
+        for x in (cat.get("series") or []):
+            if sid in (x.get("id"), x.get("name"), x.get("label")):
+                s = x
+                break
+        if not s:
+            return {"ok": False, "error": f"没有这个系列：{sid}"}
+        items = []
+        for f in (s.get("flavors") or []):
+            try:
+                r = prompt_studio.build({"series": s["id"], "flavor": f["id"], "count": 1})
+            except Exception:
+                continue
+            if not r.get("ok") or not r.get("prompt"):
+                continue
+            items.append({
+                "flavor": f["id"],
+                "title": f.get("zh") or f.get("en") or "",
+                "en": f.get("en") or "",
+                "name": r.get("name") or "",
+                "prompt": r["prompt"],
+                "prompt_zh": r.get("prompt_zh") or "",
+            })
+        if not items:
+            return {"ok": False, "error": "这个系列没拼出东西"}
+        return {"ok": True, "series": s["id"], "series_name": s.get("name") or "",
+                "items": items}
+    return _lib(_one, series)
+
+
+@app.post("/api/prompt/lib/copy")
+async def api_prompt_lib_copy(body: LibCopyBody):
+    """把内置系列抄成我的分组：逐条真拼一次，抄的是成品句，不是模板。"""
+    cat = prompt_studio.catalog()
+    series = None
+    for s in (cat.get("series") or []):
+        if body.series in (s.get("id"), s.get("name"), s.get("label")):
+            series = s
+            break
+    if not series:
+        return JSONResponse({"ok": False, "error": "没有这个系列"}, status_code=200)
+    items = []
+    for f in (series.get("flavors") or []):
+        try:
+            r = prompt_studio.build({"series": series["id"], "flavor": f["id"], "count": 1})
+        except Exception:
+            continue
+        if not r.get("ok") or not r.get("prompt"):
+            continue
+        items.append({"title": f"{f.get('zh', '')} · {r.get('title', '')}".strip(" ·"),
+                      "prompt": r["prompt"],
+                      "prompt_zh": r.get("prompt_zh") or "",
+                      "from": f"{series.get('name', '')} · {f.get('zh', '')}"})
+    if not items:
+        return JSONResponse({"ok": False, "error": "这个系列没拼出东西"}, status_code=200)
+    name = (series.get("name") or "内置系列") + " 副本"
+    return _lib(prompt_lib.add_builtin_group, name, items)
 
 
 @app.get("/api/catalog")
@@ -4717,16 +4872,44 @@ async def api_history_delete(job_id: str):
     return JSONResponse(r)
 
 
+def _source_image(job_id: str) -> Path | None:
+    """按任务号找原图：先查历史，历史还没落盘就退回内存里的任务。
+
+    任务状态是「先 done、后写历史」：置 done 之后还要回查一次号池日志补账号名，
+    这中间几十毫秒到一两秒里，前端已经拿到 done 去加载预览了。
+    只认 HISTORY 的话这段时间的预览请求会 404，界面上就是「这张预览没加载出来」。
+    """
+    p = HISTORY.image_path(job_id)
+    if p:
+        return p
+    job = POOL.jobs.get(job_id) or {}
+    img = str((job.get("result") or {}).get("image") or "")
+    # 只认与本任务号同名的文件，别把别的任务的图张冠李戴
+    if not img or img != f"{job_id}.png":
+        return None
+    cand = image_path(img)
+    return cand if cand and cand.is_file() else None
+
+
+def _job_meta(job_id: str) -> dict:
+    """历史缺失时按内存任务补齐比例 / 标题，派生的裁切尺寸才不会跑偏。"""
+    rec = HISTORY.get(job_id)
+    if rec:
+        return rec
+    job = POOL.jobs.get(job_id) or {}
+    return {"ratio": job.get("ratio"), "title": job.get("title") or job.get("topic") or ""}
+
+
 def _variant_response(job_id: str, kind: str):
     """派生图统一出口。原图永远只在下载与大图弹窗里出现。
 
     公众号首图 2.35:1 是裁出来的：卡片和右侧预览都按记录里的比例裁，
     否则预览里看到的构图和发出去的不是一张。
     """
-    src = HISTORY.image_path(job_id)
+    src = _source_image(job_id)
     if not src:
         raise HTTPException(404, "image not found")
-    rec = HISTORY.get(job_id) or {}
+    rec = _job_meta(job_id)
     ratio = rec.get("ratio")
     try:
         # Pillow 解码 3MB PNG 要几百毫秒，整段放线程池，别堵住 event loop
@@ -4751,10 +4934,10 @@ async def api_history_preview(job_id: str):
 
 @app.get("/api/history/{job_id}/download")
 async def api_history_download(job_id: str):
-    path = HISTORY.image_path(job_id)
+    path = _source_image(job_id)
     if not path:
         raise HTTPException(404, "image not found")
-    rec = HISTORY.get(job_id) or {}
+    rec = _job_meta(job_id)
     title = str(rec.get("title") or rec.get("topic") or job_id)
     name = "".join(ch for ch in title if ch not in '\\/:*?"<>|\n\r').strip() or job_id
     name = f"{name[:40]}.png"
@@ -4768,10 +4951,10 @@ async def api_history_download(job_id: str):
 @app.get("/api/history/{job_id}/final")
 async def api_history_final(job_id: str):
     """成品图（inline）：公众号首图这类需要裁切的比例，大图弹窗和下载看到的是同一张。"""
-    path = HISTORY.image_path(job_id)
+    path = _source_image(job_id)
     if not path:
         raise HTTPException(404, "image not found")
-    rec = HISTORY.get(job_id) or {}
+    rec = _job_meta(job_id)
     dst = await run_in_threadpool(imaging.export_path, THUMB_DIR, job_id, path, rec.get("ratio"))
     return FileResponse(str(dst), media_type="image/png",
                         headers={"Cache-Control": "private, max-age=604800"})

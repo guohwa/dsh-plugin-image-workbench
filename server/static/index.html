@@ -292,6 +292,8 @@
   .pg-h{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;flex-wrap:wrap}
   .pg-h h3{margin:0;font-size:14.5px;color:var(--ink);font-weight:700}
   .pg-h span{font-size:11.5px;color:var(--ink-3)}
+  /* 排版预览标题下的说明，跟多图页那句一模一样；预览手机壳仍吃满剩下的高度 */
+  .pg-card.prev .pg-pv-hint{font-size:11px;color:var(--ink-3);margin:0;flex:0 0 auto}
   .pg-lab{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--ink-2);
     margin:6px 0 4px;font-weight:600}
   .pg-lab i{font-style:normal;font-size:11px;color:var(--ink-3);font-weight:400}
@@ -331,6 +333,9 @@
   .pg-seg.vert{flex-direction:column;gap:4px}
   .pg-seg.vert button{flex:0 0 auto;min-width:0;font-size:11.5px;padding:4px 6px}
   .pg-f{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--ink-3);min-width:0}
+  /* 上面带了 display:flex，作者样式压过 UA 的 [hidden]，不补这条字段藏不掉 */
+  .pg-f[hidden]{display:none!important}
+  .pg-tri > div[hidden]{display:none!important}
   .pg-f input{font-size:12px;padding:4px 8px;background:var(--s0);min-width:0}
   /* 左栏比视口高时卡片内部滚，「生成」那行粘在底部，任何窗口高度都点得到 */
   .pg-card.left{max-height:calc(100vh - var(--hot-top,69px) - 28px);overflow:auto}
@@ -378,6 +383,18 @@
     max-height:calc(1.55em * 6 + 9px)}
   .pg-item.open .pg-item-b{padding-bottom:9px;max-height:none;overflow:visible}
   .pg-res.single .pg-item-b{flex:1 1 auto;padding-bottom:9px;max-height:none;overflow:auto}
+  /* 英文提示词直接就是输入框（用户 2026-11-30：中英文都要能手改），
+     不再「展开看一眼、复制到别处改、再粘回来」。收起态按 6 行封顶，展开后按内容长高 */
+  .pg-item-b.pg-ta{display:block;width:100%;box-sizing:border-box;resize:none;border:0;
+    outline:none;background:transparent;overflow:hidden}
+  .pg-item-b.pg-ta:focus{background:var(--s0)}
+  .pg-item.open .pg-item-b.pg-ta{overflow:auto}
+  .pg-res.single .pg-item-b.pg-ta{height:auto;flex:1 1 auto;min-height:120px}
+  .pg-item.edited{border-color:var(--bd-ok)}
+  .pg-item-m.hand{color:var(--accent-ink);font-weight:600;flex:0 0 auto}
+  /* 中文骨架同样是输入框：整段贴出去之前想改两个字，不该逼人先复制到记事本 */
+  .pg-zh{display:block;width:100%;box-sizing:border-box;resize:vertical;min-height:96px}
+  .pg-zh::placeholder{color:var(--ink-3)}
   .pg-out{white-space:pre-wrap;word-break:break-word;margin:0;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;
     background:var(--s1);border:1px solid var(--line);border-radius:12px;
@@ -422,6 +439,12 @@
   /* 空着的时候只留一个比例标记，不写「点这里」「还没出图」这类废话 */
   .pg-cover:empty::after{content:"2 : 3";font-size:11px;letter-spacing:.1em;color:var(--ink-3);opacity:.5}
   .pg-cover img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
+  /* 预览加载失败：给一句说明和一个真能点的重试，别再放一行没反应的死字 */
+  .pg-cover .pg-err{display:flex;flex-direction:column;align-items:center;gap:7px;
+    color:var(--ink-3);font-size:11.5px;line-height:1.5}
+  .pg-cover .pg-retry{font:inherit;font-size:11.5px;padding:3px 11px;border-radius:999px;
+    border:1px solid var(--line);background:var(--s0);color:var(--ink-2);cursor:pointer}
+  .pg-cover .pg-retry:hover{border-color:var(--line-strong);color:var(--ink)}
   .pg-pv-nav{display:none;align-items:center;justify-content:center;gap:10px;margin-top:6px;flex:0 0 auto}
   .pg-pv-nav.show{display:flex}
   .pg-pv-nav button{width:24px;height:24px;padding:0;border-radius:50%;border:1px solid var(--line);
@@ -437,6 +460,160 @@
   .pg-pv-tip{margin-top:6px;font-size:11px;color:var(--ink-3);text-align:center;flex:0 0 auto}
   /* 下载行照抄多图页 .dl-row（flex + 等分 + 禁用变灰），只把外边距收贴卡片边 */
   .pg-dl{margin:9px 0 0}
+
+  /* ===== 我的提示词（收藏夹）=====
+     和左边四个内置系列是两条通道：这里只有「标题 + 一串成品提示词」，
+     没有模板、没有槽位、不参与拼装，所以用户随便改也伤不到内置系列。 */
+  .plib-body{display:grid;grid-template-columns:216px minmax(0,1fr);gap:14px;
+    height:min(70vh,600px);min-height:0}
+  .plib-side{border:1px solid var(--line);border-radius:12px;background:var(--s0);
+    padding:7px;display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0}
+  .plib-side h5{margin:9px 6px 4px;font-size:12px;letter-spacing:.02em;color:var(--ink-2);
+    font-weight:700;display:flex;align-items:center;gap:6px}
+  /* 分组行做成整行可点：列表里全是它，视觉上不该像表单控件。
+     行本身是容器，「改 / 删」挂在行尾，鼠标移上去或选中时才露出来 */
+  .plib-g{display:flex;align-items:center;gap:6px;width:100%;text-align:left;
+    border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ink-2);
+    padding:6px 8px;font-size:12.5px;transition:.12s}
+  .plib-g-main{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;
+    background:transparent;border:0;padding:0;color:inherit;font:inherit;font-size:inherit;
+    text-align:left;cursor:pointer}
+  .plib-g-main span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap}
+  .plib-g i{font-style:normal;font-size:11px;color:var(--ink-3);flex:0 0 auto}
+  .plib-g:hover{background:var(--s1);color:var(--ink)}
+  .plib-g.on{background:var(--s2);color:var(--ink);border-color:var(--line);font-weight:600}
+  .plib-g .plib-tag{font-size:10px;color:var(--ink-3);border:1px solid var(--line);
+    border-radius:5px;padding:0 4px;flex:0 0 auto}
+  /* 行内操作：悬停或选中才出现，浮在行尾不参与排版，
+     否则它会和分组名抢宽度，长一点的名字直接被压成省略号 */
+  .plib-g{position:relative}
+  .plib-g-ops{position:absolute;right:4px;top:50%;transform:translateY(-50%);
+    display:none;align-items:center;gap:2px;padding-left:4px;
+    background:inherit;border-radius:0 8px 8px 0}
+  .plib-g:hover .plib-g-ops,.plib-g.on .plib-g-ops{display:flex}
+  /* 只有带操作按钮的行才让位给「改 / 删」，「未分组」这类没有按钮的
+     不能跟着把条数也弄没了 */
+  .plib-g.has-ops:hover>i,.plib-g.has-ops.on>i{display:none}
+  .plib-g.has-ops:hover .plib-g-main,.plib-g.has-ops.on .plib-g-main{padding-right:50px}
+  .plib-op{border:0;background:transparent;color:var(--ink-2);border-radius:5px;
+    font:inherit;font-size:11px;line-height:1;padding:4px 5px;cursor:pointer;
+    transition:.12s}
+  .plib-op:hover{color:var(--accent);background:var(--s0)}
+  .plib-op.del:hover{color:#d9534f}
+  /* 就地改名用的输入框：宽度跟名字那一栏一样，不许把行撑开 */
+  .plib-g-input{flex:1 1 auto;min-width:0;font:inherit;font-size:12.5px;
+    padding:3px 7px;border:1px solid var(--accent);border-radius:7px;
+    background:var(--s0);color:var(--ink)}
+  /* 侧栏底部的「新建分组」：虚线整行，跟上面的分组条目区分开，不抢视觉 */
+  .plib-add{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;
+    margin-top:6px;padding:6px 8px;border:1px dashed var(--line);border-radius:9px;
+    background:transparent;color:var(--ink-3);font:inherit;font-size:12px;cursor:pointer;
+    transition:.12s}
+  .plib-add:hover{border-color:var(--accent);color:var(--ink);background:var(--s1)}
+  .plib-main{min-height:0;display:flex;flex-direction:column;gap:9px}
+  .plib-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto}
+  .plib-bar .hint{font-size:11.5px;color:var(--ink-3);flex:1 1 auto;min-width:0}
+  /* 全局 select 有 padding:9px 11px，再叠 27px 高会把字裁成一条缝（只剩中间笔画，
+     看着像乱码），这里必须把内边距压掉、让内容区装得下一行字 */
+  .plib-bar select{flex:0 0 auto;width:172px;height:30px;padding:0 8px;font-size:11.5px}
+  /* 条目行里的按钮是主要操作，缩小到 11px 后点起来太吃力 */
+  .plib-it-h .pg-mini{font-size:11.5px;padding:3px 9px;border-radius:7px}
+  .plib-it-f{display:flex;justify-content:flex-end;gap:7px;margin:0;padding:2px 10px 9px;
+    border-top:1px dashed var(--line)}
+  .plib-list{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;
+    gap:8px;padding-right:3px}
+  .plib-list:focus{outline:none}
+  /* 列表是 flex 列，卡片又带 overflow:hidden，min-height 会被算成 0：
+     不钉住 flex-shrink 的话，一展开就被压回收起高度，正文被裁掉 */
+  .plib-list>.plib-it{flex:0 0 auto}
+  .plib-it{border:1px solid var(--line);border-radius:11px;background:var(--s1);overflow:hidden}
+  .plib-it-h{display:flex;align-items:center;gap:7px;padding:6px 10px;background:var(--s0);
+    border-bottom:1px solid var(--line);min-width:0}
+  /* 内置条目整行标题区都能展开，鼠标得给出可点的信号；按钮自身除外 */
+  .plib-builtin>.plib-it-h{cursor:pointer}
+  .plib-builtin>.plib-it-h:hover{background:var(--s1)}
+  .plib-it-h b{font-size:12.5px;font-weight:600;color:var(--ink);flex:0 1 auto;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .plib-it-h em{font-style:normal;font-size:10.5px;color:var(--ink-3);flex:1 1 auto;
+    min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .plib-it-b{margin:0;padding:8px 10px;font-size:11.5px;line-height:1.6;color:var(--ink-2);
+    white-space:pre-wrap;word-break:break-word;max-height:5.2em;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;cursor:pointer}
+  .plib-it.open .plib-it-b{max-height:none;display:block;-webkit-line-clamp:unset}
+  /* 条目里的中文骨架：默认只露三行，展开跟着英文一起放长。
+     用虚线小标题隔开，免得两段提示词糊成一大片分不清哪句是哪个语言 */
+  .plib-it-zh{padding:0 10px 8px;cursor:pointer}
+  .plib-it-zh i{display:block;font-style:normal;font-size:10.5px;letter-spacing:.05em;
+    color:var(--ink-3);padding-top:6px;margin-bottom:3px;border-top:1px dashed var(--line)}
+  .plib-it-zh p{margin:0;font-size:11.5px;line-height:1.6;color:var(--ink-3);
+    white-space:pre-wrap;word-break:break-word;max-height:5.2em;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+  .plib-it.open .plib-it-zh p{max-height:none;display:block;-webkit-line-clamp:unset}
+  .plib-it-zh.no-zh i{border-top:0;color:var(--ink-3);opacity:.75}
+  /* 内置条目展开后的正文：英文原文 + 中文骨架，各带小标题，长句按词换行 */
+  .plib-sec{margin:0;padding:6px 10px 0;font-size:10.5px;letter-spacing:.05em;
+    color:var(--ink-3)}
+  .plib-pre{margin:0;padding:3px 10px 9px;font:inherit;font-size:11.5px;line-height:1.65;
+    color:var(--ink-2);white-space:pre-wrap;word-break:break-word}
+  .plib-pre.zh{color:var(--ink-3);border-top:1px dashed var(--line);margin-top:6px;
+    padding-top:7px}
+  /* 就地新增一条：标题 + 正文两个框，别弹第三个窗口 */
+  .plib-edit{padding-bottom:10px}
+  .plib-edit input,.plib-edit textarea{width:calc(100% - 24px);margin:10px 12px 0;
+    font:inherit;border:1px solid var(--line);border-radius:9px;
+    background:var(--s0);color:var(--ink);padding:9px 10px}
+  .plib-edit input{font-size:13px}
+  /* 提示词动辄一两百词，只给三行等于逼人盲写，直接给到近满屏高 */
+  .plib-edit textarea{min-height:280px;line-height:1.72;resize:vertical;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  .plib-edit textarea.zh{min-height:110px}
+  .plib-edit-lab{display:block;margin:10px 12px 0;font-size:10.5px;letter-spacing:.04em;
+    color:var(--ink-3)}
+  .plib-edit-lab + textarea{margin-top:4px}
+  .plib-edit-f{display:flex;justify-content:flex-end;gap:8px;margin:10px 12px 0}
+  .plib-edit-f .btn{font-size:12px;padding:5px 14px}
+  /* 条目就地编辑：原来的标题行与正文让位给输入框，整张卡变成编辑态 */
+  .plib-it.editing .plib-it-h,.plib-it.editing .plib-it-b,
+  .plib-it.editing .plib-it-zh{display:none}
+  .plib-edit-box{padding:10px 12px;background:var(--s0)}
+  .plib-edit-box input:first-child{margin-top:0}
+  .plib-edit-box input,.plib-edit-box textarea{width:100%;margin:9px 0 0;
+    font:inherit;border:1px solid var(--line);border-radius:9px;
+    background:var(--s1);color:var(--ink);padding:8px 10px}
+  .plib-edit-box input{font-size:12.5px}
+  .plib-edit-box textarea{min-height:150px;line-height:1.68;resize:vertical;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+  /* 第二段是中文骨架，比英文短，给三四行就够，别把整张卡撑得太长 */
+  .plib-edit-box textarea.zh{min-height:96px}
+  /* 编辑卡自己带左右 padding，label 别再重复缩进 */
+  .plib-edit-box .plib-edit-lab{display:block;margin-top:10px;font-size:10.5px;
+    letter-spacing:.04em;color:var(--ink-3)}
+  .plib-edit-box .plib-edit-lab + textarea{margin-top:4px}
+  .plib-edit-row{display:flex;align-items:center;gap:8px;margin-top:9px}
+  .plib-edit-row span{font-size:11.5px;color:var(--ink-3);flex:0 0 auto}
+  /* 全局 select 有 9px 11px 的 padding，这里必须压回来，否则字被横切 */
+  .plib-edit-row select{flex:0 0 auto;min-width:118px;max-width:220px;height:30px;
+    padding:0 8px;font-size:11.5px}
+  .plib-edit-box .plib-edit-f{margin:9px 0 0}
+  .plib-empty{margin:auto;text-align:center;color:var(--ink-3);font-size:12px;
+    padding:26px 18px;line-height:1.7}
+  /* 保存弹窗只做一件事，别给它配两栏 */
+  dialog.plib-save{width:min(460px,94vw)}
+  /* 全局 label{display:block} 会压过 UA 的 [hidden]，多条保存时标题那行藏不住 */
+  #pSaveDlg label[hidden]{display:none}
+  .ps-tip{margin:9px 0 0;font-size:11.5px;color:var(--ink-3);line-height:1.65}
+  .ps-row{display:flex;gap:8px;align-items:center}
+  .ps-row select{flex:1 1 auto;min-width:0}
+  .ps-row .btn,.ps-row input{flex:0 0 auto}
+  .ps-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+  @media (max-width:820px){
+    .plib-body{grid-template-columns:1fr;height:auto}
+    .plib-side{flex-direction:row;flex-wrap:wrap;overflow:visible}
+    .plib-side h5{width:100%}
+    .plib-g{width:auto}
+    .plib-list{max-height:52vh}
+  }
 
   /* 窄屏堆成一列：两栏都不限高，让页面整体滚，别在卡片里再套一层滚动条。
      必须放在本段最后，否则同优先级的 .pg-card.left / .pg-item-b 会把它盖回去。 */
@@ -495,9 +672,11 @@
   @keyframes iwSpin{to{transform:rotate(360deg)}}
   /* 文案页页头只留「一键清空 + 号池」：出图按钮和更多菜单在文案页没有意义 */
   .head-acts.copy-mode > :not(#resetAll):not(.pool-chip){display:none}
-  /* 提示词页的页头只留三样：一键清空 / 停止生图 / 号池。两个按钮都只作用于本页，
-     不许跨到单图 · 多图 · 文案页去（用户 2026-11-30 明确） */
-  .head-acts.prompt-mode > :not(#resetAll):not(#stopGen):not(.pool-chip){display:none}
+  /* 提示词页的页头只留：状态走马灯 / 一键清空 / 停止生图 / 号池。两个按钮都只作用于本页，
+     不许跨到单图 · 多图 · 文案页去（用户 2026-11-30 明确）。
+     状态走马灯放出来，出图进度写这儿（红框那块），宽一点才装得下「提示词页 · …」 */
+  .head-acts.prompt-mode > :not(#resetAll):not(#stopGen):not(.pool-chip):not(#imageStatusWrap){display:none}
+  .head-acts.prompt-mode .status-marquee{max-width:230px}
   /* 多图页左侧已有历史 / 监控 / 号池分组，页头「更多功能」不再重复露入口 */
   .head-acts.multi-mode #moreMenu{display:none}
   /* 拆成分镜旁的标题编号开关：默认勾选，保持标题带 01 02 前缀的原有行为 */
@@ -2506,6 +2685,56 @@
     <span id="viewZoom" title="滚轮放大 / 缩小；放大后可按住拖动查看"></span>
     <a class="dl" id="viewDl" href="#" download hidden>下载图片</a>
     <button id="viewClose">关闭 (Esc)</button>
+  </div>
+</dialog>
+
+<!-- 我的提示词：用户自己存的「标题 + 一串成品提示词」，与内置系列的模板互不相干 -->
+<dialog id="pLibDlg" class="wide plib">
+  <div class="inner">
+    <div class="dlg-head">
+      <h3>我的提示词 <span id="plibCount"></span></h3>
+      <span class="spacer"></span>
+      <input id="plibSearch" placeholder="搜标题或提示词" autocomplete="off">
+      <button class="btn ghost mini" id="plibClose" type="button">关闭</button>
+    </div>
+    <div class="plib-body">
+      <aside class="plib-side" id="plibSide"></aside>
+      <section class="plib-main" id="plibMain">
+        <div class="plib-bar">
+          <span class="hint" id="plibHint"></span>
+          <button class="btn ghost mini" id="plibAdd" type="button" hidden>新增一条</button>
+          <button class="btn ghost mini" id="plibUseAll" type="button" hidden>整组载入</button>
+          <button class="btn ghost mini" id="plibCopy" type="button" hidden>复制成我的分组</button>
+        </div>
+        <div class="plib-list" id="plibList" tabindex="-1"></div>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<!-- 存起来：永远新增一条，不改动已有内容 -->
+<dialog id="pSaveDlg" class="plib-save">
+  <div class="inner">
+    <div class="dlg-head">
+      <h3>存进我的提示词</h3>
+      <span class="spacer"></span>
+      <button class="btn ghost mini" id="psClose" type="button">关闭</button>
+    </div>
+    <div class="ps-body">
+      <label for="psGroup">分组</label>
+      <div class="ps-row">
+        <select id="psGroup"></select>
+        <button class="btn ghost mini" id="psNewBtn" type="button">新建</button>
+      </div>
+      <input id="psNewName" placeholder="新分组名字（回车，或直接点「存起来」）" autocomplete="off" hidden>
+      <label for="psTitle" id="psTitleLab">标题</label>
+      <input id="psTitle" placeholder="给这条起个名字" autocomplete="off">
+      <p class="ps-tip" id="psTip"></p>
+    </div>
+    <div class="ps-foot">
+      <button class="btn ghost" id="psCancel" type="button">取消</button>
+      <button class="btn primary" id="psOk" type="button">存起来</button>
+    </div>
   </div>
 </dialog>
 
@@ -4706,6 +4935,20 @@ function renderView(i){
   const prompt = VIEW.kind === 'prompt';
   const src = hist ? r.image_url : (r.url || r.preview);
   const img = $('#viewImg');
+  /* 原图偶尔也会撞上「任务已 done、图还没落盘」那一瞬：失败后自动带 r= 再取两次，
+     别让人对着一个裂图发呆。两次都不行就把原因写到标题行，不假装加载中。 */
+  img.dataset.try = '0';
+  img.onload = function(){ img.dataset.try = '0'; };
+  img.onerror = function(){
+    const n = parseInt(img.dataset.try || '0', 10) + 1;
+    img.dataset.try = String(n);
+    if (n <= 2 && src){
+      setTimeout(function(){ img.src = src + (src.indexOf('?') >= 0 ? '&' : '?') + 'r=' + n; }, 400 * n);
+      return;
+    }
+    const cap = $('#viewCap');
+    if (cap) cap.textContent = '这张图没加载出来，关掉重开试试';
+  };
   if (img.getAttribute('src') !== src){
     img.src = src;               // 主动看大图才加载原图
     resetZoom();                 // 换了一张，缩放归位
@@ -10471,16 +10714,16 @@ setInterval(refreshPool, 10000);
       </div>
       <div class="pg-lab">可改参数 <i>留空用默认，改哪个只影响哪个</i></div>
       <div class="pg-row">
-        <label class="pg-f">主题英文名<input id="pgFood" placeholder="Strawberry Cake" autocomplete="off"></label>
-        <label class="pg-f">背景泡泡字<input id="pgTitle" placeholder="STRAWBERRY CAKE" autocomplete="off"></label>
+        <label class="pg-f" data-slot="0"><span>主题英文名</span><input id="pgFood" placeholder="Strawberry Cake" autocomplete="off"></label>
+        <label class="pg-f" data-slot="1"><span>背景泡泡字</span><input id="pgTitle" placeholder="STRAWBERRY CAKE" autocomplete="off"></label>
       </div>
       <div class="pg-row" style="margin-top:6px">
-        <label class="pg-f">主色 2–3 个<input id="pgColors" placeholder="Pink,Red" autocomplete="off"></label>
-        <label class="pg-f">耳机 / 配饰<input id="pgPhones" placeholder="strawberry headphones" autocomplete="off"></label>
+        <label class="pg-f" data-slot="2"><span>主色 2–3 个</span><input id="pgColors" placeholder="Pink,Red" autocomplete="off"></label>
+        <label class="pg-f" data-slot="3"><span>发色发型</span><input id="pgHair" placeholder="pink twin-tails" autocomplete="off"></label>
       </div>
       <div class="pg-row" style="margin-top:4px">
-        <label class="pg-f">发色发型<input id="pgHair" placeholder="pink twin-tails" autocomplete="off"></label>
-        <label class="pg-f">发饰<input id="pgHairpins" placeholder="strawberry-shaped hairpins" autocomplete="off"></label>
+        <label class="pg-f" data-slot="4"><span>发饰</span><input id="pgHairpins" placeholder="strawberry-shaped hairpins" autocomplete="off"></label>
+        <label class="pg-f" data-slot="5"><span>耳机 / 配饰</span><input id="pgPhones" placeholder="strawberry headphones" autocomplete="off"></label>
       </div>
       <div class="pg-gen">
         <label class="pg-count" title="1 种出单条；选 N 就从当前主题往后连出 N 个不同主题">
@@ -10507,15 +10750,19 @@ setInterval(refreshPool, 10000);
         <button class="btn ghost" id="pgStop" type="button" hidden>停止</button>
         <button class="btn ghost" id="pgCopyEn" type="button" disabled>复制英文</button>
         <button class="btn ghost" id="pgCopyZh" type="button" disabled>复制中文骨架</button>
+        <button class="btn ghost" id="pgSave" type="button" disabled
+                title="把这批提示词存进「我的提示词」，以后点一下就能出图">存起来</button>
       </div>
       <details class="pg-more">
-        <summary>中文骨架（自己核对变量用，不出图）</summary>
-        <div class="pg-out empty" id="pgZh">还没有内容。</div>
+        <summary>中文骨架（可直接改，只给自己核对变量，不出图）</summary>
+        <textarea class="pg-out pg-ta pg-zh" id="pgZh" spellcheck="false"
+          placeholder="还没有内容。"></textarea>
       </details>
     </section>
 
     <aside class="pg-card prev">
       <div class="pg-h"><h3>排版预览</h3><span id="pgPvMeta"></span></div>
+      <p class="hint pg-pv-hint">排版预览，实时查看发布之后移动端排版效果。</p>
       <div class="pg-pv">
         <div class="pg-phone">
           <div class="pg-phone-bar">图文 · 预览</div>
@@ -10557,6 +10804,85 @@ setInterval(refreshPool, 10000);
   function val(id){ var e = el(id); return e ? e.value.trim() : ''; }
   function say(msg){ if (typeof window.toast === 'function') window.toast(msg); }
 
+  /* 顶栏状态走马灯（页头那块红框位置）：提示词页出图的进度也写这儿，跟多图页共用 #imageStatus。
+     只在提示词页出图期间写，结束 20 秒后自动收掉，不长期占着别的分组的位置。 */
+  function topStatus(txt, cls){
+    /* 出图中切到别的页：后台轮询还在跑，但不许再往顶栏写，免得盖掉别的分组的状态 */
+    if (window.currentNav !== 'prompt') return;
+    var s = el('imageStatus');
+    if (!s) return;
+    s.className = 'status' + (cls ? ' ' + cls : '');
+    s.textContent = txt || '';
+  }
+  function topStatusClear(txt, ms){
+    setTimeout(function(){
+      var s = el('imageStatus');
+      if (s && s.textContent === txt){ s.textContent = ''; s.className = 'status'; }
+    }, ms || 20000);
+  }
+
+  /* ---- 会话快照：刷新页面别把攒好的提示词和出的图丢掉 ----
+     跟单图/多图的 wb_session 同一思路、独立一个键，互不串。
+     图不存 base64，只存指向后端 history 的 url/preview/id（图本身后端按 job_id 落地，
+     刷新后照旧能读），所以快照很小，几 KB 装得下。 */
+  var PS_KEY = 'iw_prompt_session';
+  function psFields(){
+    var ids = ['pgFood','pgTitle','pgColors','pgHair','pgHairpins','pgPhones'], o = {};
+    ids.forEach(function(id){ var e = el(id); o[id] = e ? e.value : ''; });
+    return o;
+  }
+  function savePromptSession(){
+    try{
+      var snap = {
+        v: 1, sid: S.sid, cur: S.cur, shot: S.shot, tone: S.tone,
+        gender: S.gender, genderTouched: S.genderTouched, count: S.count,
+        fields: psFields(), zh: el('pgZh') ? el('pgZh').value : '',
+        items: S.items || [], out: S.out || [], pvIdx: S.pvIdx || 0
+      };
+      localStorage.setItem(PS_KEY, JSON.stringify(snap));
+    }catch(e){}
+  }
+  var _psT = 0;
+  function savePromptSoon(){ clearTimeout(_psT); _psT = setTimeout(savePromptSession, 500); }
+  function loadPromptSession(){
+    try{
+      var d = JSON.parse(localStorage.getItem(PS_KEY) || 'null');
+      return (d && d.v === 1 && Array.isArray(d.items)) ? d : null;
+    }catch(e){ return null; }
+  }
+  function restorePromptSession(d){
+    if (!d) return;
+    /* 左侧：sid 必须先在，curSeries 才找得到对应系列；再按快照重刷左侧各控件 */
+    if (d.sid) S.sid = d.sid;
+    S.cur = d.cur || '';
+    S.shot = d.shot || 'full';
+    S.tone = d.tone || 'pop';
+    S.gender = d.gender || '';
+    S.genderTouched = !!d.genderTouched;
+    S.count = d.count || 1;
+    paintSeries(); paintFields(); paintCount();
+    var cs = curSeries();
+    seg(el('pgShot'), cs && cs.shots, 'shot', function(){});
+    seg(el('pgTone'), cs && cs.tones, 'tone', function(){});
+    paintFlavors(); paintGender(); paintFlavorHint(); paintPlan();
+    var f = d.fields || {};
+    Object.keys(f).forEach(function(id){ var e = el(id); if (e) e.value = f[id] || ''; });
+    /* 右侧：先 render 铺卡片（它内部会清 out），再回填 out 和中文骨架，最后重画预览 */
+    render(d.items || []);
+    if (el('pgZh') && typeof d.zh === 'string'){ el('pgZh').value = d.zh; fitZh(); }
+    S.out = (d.out || []).filter(function(x){ return x && x.url; });
+    S.pvIdx = d.pvIdx || 0;
+    paintPv();
+    syncSaveBtns();
+  }
+  function syncSaveBtns(){
+    var n = S.items.length;
+    if (el('pgGen')) el('pgGen').textContent = genLabel();
+    if (el('pgCopyEn')) el('pgCopyEn').textContent = n > 1 ? ('复制 ' + n + ' 条英文') : '复制英文';
+    if (el('pgCopyZh')) el('pgCopyZh').textContent = n > 1 ? ('复制 ' + n + ' 条中文骨架') : '复制中文骨架';
+    if (el('pgSave')) el('pgSave').textContent = saveLabel();
+  }
+
   function curSeries(){
     if (!S.cat) return null;
     var list = S.cat.series || [];
@@ -10585,7 +10911,36 @@ setInterval(refreshPool, 10000);
       o.value = x.id; o.textContent = x.label || x.name;
       sel.appendChild(o);
     });
+    /* 下拉最后一项是入口不是系列：选中它只开弹窗，随后把选中的值改回来 */
+    var lib = document.createElement('option');
+    lib.value = '__lib__'; lib.textContent = '＋ 我的提示词…';
+    sel.appendChild(lib);
     sel.value = S.sid;
+  }
+
+  /* 六个参数槽在不同系列里释义完全不同：旅行海报是地标/前景/氛围，
+     水墨是主体/点景/留白。label 写死会让人把氛围往「地标」里填，
+     所以释义与占位符都按 catalog 的 fields 重写，用不到的格子收起来。 */
+  function paintFields(){
+    var cs = curSeries();
+    var fs = (cs && cs.fields) || [];
+    var lbs = document.querySelectorAll('#pagePrompt .pg-f[data-slot]');
+    for (var i = 0; i < lbs.length; i++){
+      var lb = lbs[i];
+      var f = fs[parseInt(lb.getAttribute('data-slot'), 10) || 0];
+      lb.hidden = !f;
+      if (!f) continue;
+      var sp = lb.querySelector('span'), ip = lb.querySelector('input');
+      if (sp) sp.textContent = f.label || '';
+      if (ip && f.ph) ip.placeholder = f.ph;
+    }
+    /* 水墨和海报没有「人物」这一维，空着不如不占一整列 */
+    var tri = document.querySelector('#pagePrompt .pg-tri');
+    if (tri){
+      var hasG = !!(((cs && cs.genders) || []).length);
+      if (tri.children[2]) tri.children[2].hidden = !hasG;
+      tri.style.gridTemplateColumns = hasG ? '1fr 1fr 1fr' : '1fr 1fr';
+    }
   }
 
   function paintFlavors(){
@@ -10721,6 +11076,7 @@ setInterval(refreshPool, 10000);
     if (el('pgFlavors')) el('pgFlavors').value = f.id;
     paintGender();
     paintPlan();
+    savePromptSoon();
   }
 
   function clearParams(){
@@ -10765,16 +11121,28 @@ setInterval(refreshPool, 10000);
     return b;
   }
 
+  function nameIn(list, id, dflt){
+    for (var i = 0; i < (list || []).length; i++){
+      if (list[i].id === id) return list[i].name || dflt;
+    }
+    return dflt;
+  }
+
   function metaOf(it){
+    /* 收藏夹里调出来的条目没有槽位参数，别拿「0 色 · full · pop」糊弄人 */
+    if (it.lib) return '我的提示词';
+    var cs = curSeries() || {};
     return (it.colors || []).length + ' 色 · '
-      + (it.shot === 'close' ? '特写' : '全身') + ' · '
-      + (it.tone === 'pastel' ? '柔光' : '高饱和')
+      + nameIn(cs.shots, it.shot, it.shot) + ' · '
+      + nameIn(cs.tones, it.tone, it.tone)
       + (it.gender === 'boy' ? ' · 少年' : '');
   }
 
+  /* 卡片正文是可编辑输入框：手改就写回 it.prompt，复制英文和出图都跟着走，
+     不需要「先复制到别处改、再粘回来」那一套（用户 2026-11-30 要求中英文都能手改） */
   function itemCard(it, i, multi){
     var card = document.createElement('article');
-    card.className = 'pg-item';
+    card.className = 'pg-item' + (it.hand ? ' edited' : '') + (it.open ? ' open' : '');
 
     var head = document.createElement('div');
     head.className = 'pg-item-h';
@@ -10786,7 +11154,10 @@ setInterval(refreshPool, 10000);
     name.textContent = it.name || it.food_zh || it.food || '';
 
     var m = document.createElement('span');
-    m.className = 'pg-item-m'; m.textContent = metaOf(it);
+    m.className = 'pg-item-m' + (it.hand ? ' hand' : '');
+    /* 手改后摘要位直接让给标记：头部只多一个元素，标题就不会被挤成「草莓蛋···」 */
+    m.textContent = it.hand ? '已手改' : metaOf(it);
+    m.title = metaOf(it);
 
     var cbtn = document.createElement('button');
     cbtn.type = 'button'; cbtn.className = 'pg-mini'; cbtn.textContent = '复制';
@@ -10796,20 +11167,54 @@ setInterval(refreshPool, 10000);
     head.appendChild(m);
     if (multi){
       var tbtn = document.createElement('button');
-      tbtn.type = 'button'; tbtn.className = 'pg-mini'; tbtn.textContent = '展开';
+      tbtn.type = 'button'; tbtn.className = 'pg-mini';
+      tbtn.textContent = it.open ? '收起' : '展开';
       tbtn.onclick = function(){
         var on = card.classList.toggle('open');
         tbtn.textContent = on ? '收起' : '展开';
+        fitTextarea(ta);
       };
       head.appendChild(tbtn);
     }
     head.appendChild(cbtn);
 
-    var pre = document.createElement('pre');
-    pre.className = 'pg-item-b'; pre.textContent = it.prompt || '';
+    var ta = document.createElement('textarea');
+    ta.className = 'pg-item-b pg-ta';
+    ta.spellcheck = false;
+    ta.value = it.prompt || '';
+    ta.setAttribute('aria-label', '第 ' + (i + 1) + ' 条英文提示词，可直接修改');
+    ta.oninput = function(){
+      /* 文本域在某些环境会把换行喂成 \r\n，统一成 \n 再交给出图接口 */
+      it.prompt = ta.value.replace(/\r\n?/g, '\n');
+      it.hand = true;
+      card.classList.add('edited');
+      m.classList.add('hand');
+      m.textContent = '已手改';
+      m.title = metaOf(it);
+      fitTextarea(ta);
+    };
+    card._fit = function(){ fitTextarea(ta); };
 
-    card.appendChild(head); card.appendChild(pre);
+    card.appendChild(head); card.appendChild(ta);
     return card;
+  }
+
+  /* 文本域按内容长高；元素还在文档外时 scrollHeight 是 0，量不出来就先不动 */
+  function fitTextarea(ta){
+    if (!ta || !ta.isConnected) return;
+    var res = el('pgRes');
+    if (res && res.classList.contains('single') && !ta.closest('.pg-item.open')) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.max(ta.scrollHeight + 2, 48) + 'px';
+  }
+
+  /* 中文骨架也按内容长高，但封在视口 42vh：一条七八百字，不限高会把整页顶下去 */
+  function fitZh(){
+    var t = el('pgZh');
+    if (!t || !t.isConnected) return;
+    t.style.height = 'auto';
+    var cap = Math.round(window.innerHeight * 0.42);
+    t.style.height = Math.min(t.scrollHeight + 2, cap) + 'px';
   }
 
   function render(items, note){
@@ -10820,6 +11225,10 @@ setInterval(refreshPool, 10000);
     res.innerHTML = '';
     S.items.forEach(function(it, i){ res.appendChild(itemCard(it, i, n > 1)); });
     res.scrollTop = 0;
+    /* 卡片进 DOM 之后才量得到高度，逐个按内容撑开 */
+    Array.prototype.forEach.call(res.children, function(c){
+      if (c && c._fit) c._fit();
+    });
 
     var first = S.items[0] || {};
     if (n === 1){
@@ -10848,15 +11257,19 @@ setInterval(refreshPool, 10000);
     });
 
     zh.classList.remove('empty');
-    zh.textContent = S.items.map(function(it){ return it.prompt_zh || ''; }).join('\n\n');
+    zh.value = S.items.map(function(it){ return it.prompt_zh || ''; }).join('\n\n');
+    fitZh();
 
     el('pgGen').disabled = false;
     el('pgCopyEn').disabled = false;
     el('pgCopyZh').disabled = false;
+    if (el('pgSave')) el('pgSave').disabled = false;
     el('pgGen').textContent = genLabel();
+    if (el('pgSave')) el('pgSave').textContent = saveLabel();
     el('pgCopyEn').textContent = n > 1 ? ('复制 ' + n + ' 条英文') : '复制英文';
     /* 换了提示词，上一批出的图就跟新文案对不上了：预览一起清掉 */
     S.out = []; S.pvIdx = 0; paintPv();
+    savePromptSoon();
   }
 
   function resetOut(){
@@ -10872,17 +11285,34 @@ setInterval(refreshPool, 10000);
     el('pgMeta').textContent = '';
     el('pgWarns').innerHTML = '';
     el('pgZh').classList.add('empty');
-    el('pgZh').textContent = '还没有内容。';
-    ['pgGen','pgCopyEn','pgCopyZh'].forEach(function(id){
+    el('pgZh').value = '';
+    el('pgZh').style.height = '';
+    ['pgGen','pgCopyEn','pgCopyZh','pgSave'].forEach(function(id){
       var b = el(id); if (b) b.disabled = true;
     });
     el('pgGen').textContent = '生成图片';
     el('pgCopyEn').textContent = '复制英文';
+    if (el('pgSave')) el('pgSave').textContent = '存起来';
     S.out = []; S.pvIdx = 0; paintPv();
+  }
+
+  /* 「存起来」到底会做什么，按钮上先说清楚：
+     系统刚拼的 → 存一份新的；从我自己的条目载入 → 改回原来那条；从内置载入 → 另存 */
+  function saveLabel(){
+    var n = S.items.length;
+    var ref = n === 1 ? (S.items[0].ref || null) : null;
+    if (ref && ref.kind === 'mine') return '更新这条';
+    if (ref && ref.kind === 'builtin') return '另存一份';
+    if (n > 1 && S.items.every(function(x){ return x.ref && x.ref.kind === 'mine'; }))
+      return '更新这组';
+    return '存起来';
   }
 
   function build(){
     if (S.busy) return;
+    /* 手改过的提示词是用户真正要用的东西，重新拼之前必须问一句，别静默覆盖 */
+    if (S.items.some(function(x){ return x.hand; })
+        && !confirm('重新拼提示词会覆盖你手改过的内容，继续？')) return;
     var b = body();
     if (!b.food && !b.flavor){ say('先选个主题，或填一个主题英文名'); el('pgFood').focus(); return; }
     var n = Math.max(1, parseInt(S.count, 10) || 1);
@@ -10921,7 +11351,16 @@ setInterval(refreshPool, 10000);
     return S.items.map(function(it){ return it.prompt || ''; }).join('\n\n');
   }
   function joinZh(){
+    /* 中文骨架是输入框，手改过就以框里的为准；没渲染过才退回 items */
+    var t = el('pgZh');
+    if (t && t.value) return t.value.replace(/\r\n?/g, '\n');
     return S.items.map(function(it){ return it.prompt_zh || ''; }).join('\n\n');
+  }
+  /* 单条存档要的是框里的最新文字（手改中文骨架后点「存起来」不能存回旧值）。
+     框空就是用户清空了，按空存，不再偷偷退回 items 里的旧骨架 */
+  function zhOfItems(){
+    var t = el('pgZh');
+    return t ? (t.value || '').replace(/\r\n?/g, '\n').trim() : '';
   }
 
   /* 直接出图：不再绕多图分镜。工坊自己提交 job、自己轮询、自己渲染预览，
@@ -10961,17 +11400,26 @@ setInterval(refreshPool, 10000);
     var it = S.items[cur.seq] || {};
 
     cover.className = 'pg-cover has';
-    cover.innerHTML = '';
-    var img = document.createElement('img');
-    img.alt = cur.topic || '生成结果';
-    img.src = cur.preview || cur.url || '';
-    img.onclick = function(){ openBig(S.pvIdx); };
-    img.onerror = function(){
-      cover.className = 'pg-cover';
+    /* 复用同一个 <img>：轮询每 2 秒重画一次，每次重建节点都会把还没回来的
+       图片请求掐掉重发，撞坏的概率白白翻倍。只在换图时改 src。 */
+    var img = cover.querySelector('img');
+    if (!img){
       cover.innerHTML = '';
-      cover.textContent = '这张预览没加载出来，点一下重试';
-    };
-    cover.appendChild(img);
+      img = document.createElement('img');
+      cover.appendChild(img);
+    }
+    var errBox = cover.querySelector('.pg-err');
+    if (errBox) errBox.remove();
+    img.alt = cur.topic || '生成结果';
+    img.onload = function(){ img.setAttribute('data-try', '0'); };
+    img.onclick = function(){ openBig(S.pvIdx); };
+    img.onerror = function(){ retryPreview(img, cover, cur); };
+    var want = cur.preview || cur.url || '';
+    if (img.getAttribute('src') !== want && img.getAttribute('data-want') !== want){
+      img.setAttribute('data-want', want);
+      img.setAttribute('data-try', '0');
+      img.src = want;
+    }
 
     if (nav) nav.classList.toggle('show', n > 1);
     if (cnt) cnt.textContent = (S.pvIdx + 1) + ' / ' + n;
@@ -10979,6 +11427,46 @@ setInterval(refreshPool, 10000);
     if (body) body.textContent = it.food || it.size || '';
     if (meta) meta.textContent = n + ' 张' + (S.gen ? ' · 生成中' : ' · 已完成');
     paintDl();
+    savePromptSoon();   /* 图回来 / 翻页都把 out 和 pvIdx 存下来 */
+  }
+
+  /* 预览偶尔会撞上「任务已 done、历史记录还差几毫秒没落盘」那一小段，
+     请求回 404。以前直接把图框换成一行死文字，说「点一下重试」其实没挂事件，
+     点了什么也不会发生，只能翻到别的张再翻回来。
+     现在自动退避重试 3 次（带 r= 破缓存），真不行才留一个能点的「重新加载」。 */
+  function retryPreview(img, cover, cur){
+    var want = img.getAttribute('data-want') || '';
+    if (!want) return;
+    var n = (parseInt(img.getAttribute('data-try') || '0', 10) || 0) + 1;
+    img.setAttribute('data-try', String(n));
+    if (n <= 3){
+      setTimeout(function(){
+        if (S.out[S.pvIdx] !== cur) return;      // 期间翻到别的张了，别再抢
+        if (!img.isConnected) return;
+        img.src = want + (want.indexOf('?') >= 0 ? '&' : '?') + 'r=' + n;
+      }, 450 * n);
+      return;
+    }
+    cover.className = 'pg-cover';
+    cover.innerHTML = '';
+    var box = document.createElement('div');
+    box.className = 'pg-err';
+    box.appendChild(document.createTextNode('这张预览没加载出来'));
+    var again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'pg-retry';
+    again.textContent = '重新加载';
+    again.onclick = function(e){
+      if (e) e.stopPropagation();
+      cover.className = 'pg-cover has';
+      cover.innerHTML = '';
+      img.setAttribute('data-try', '0');
+      img.setAttribute('data-want', want);
+      img.src = want + (want.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now();
+      cover.appendChild(img);
+    };
+    box.appendChild(again);
+    cover.appendChild(box);
   }
 
   /* 点图看大图：走和多图页同一个查看器（#viewDlg），左右能翻整批，Esc 关掉；
@@ -11040,12 +11528,18 @@ setInterval(refreshPool, 10000);
   /* 只轮询自己提交的 job：不写 state.results，所以不会污染多图页的清单和下载 */
   async function pollJobs(ids, topics, btn){
     if (btn) btn.textContent = '等待出图…';
+    topStatus('提示词页 · 等待出图…', 'run');
     var pending = new Set(ids.map(function(_, i){ return i; }));
     var gone = new Map(), finished = 0, failed = 0, lastErr = '';
     var maxTicks = 300 * ids.length;
     for (var tick = 0; tick < maxTicks && pending.size; tick++){
       await sleep(2000);
-      if (S.stopping){ if (btn) btn.textContent = '已停止'; return; }
+      if (S.stopping){
+        if (btn) btn.textContent = '已停止';
+        var sTxt = '提示词页 · 已停止 · 完成 ' + finished + '/' + ids.length + ' 张';
+        topStatus(sTxt, ''); topStatusClear(sTxt);
+        return;
+      }
       var running = '';
       var arr = Array.from(pending);
       for (var k = 0; k < arr.length; k++){
@@ -11073,6 +11567,7 @@ setInterval(refreshPool, 10000);
           S.out.sort(function(a, b){ return a.seq - b.seq; });
           paintPv();
           say('第 ' + finished + ' 张好了：' + topics[i]);
+          topStatus('提示词页 · 完成 ' + finished + '/' + ids.length + ' · ' + topics[i], 'ok');
         } else {
           failed++; lastErr = d.error || '未知错误';
         }
@@ -11083,9 +11578,16 @@ setInterval(refreshPool, 10000);
         var m = el('pgPvMeta');
         if (m) m.textContent = '生成中 ' + finished + '/' + ids.length
           + (running ? ' · ' + running : ' · 还剩 ' + pending.size + ' 张');
+        topStatus('提示词页 · 生成中 ' + finished + '/' + ids.length
+          + (running ? ' · ' + running : ' · 还剩 ' + pending.size + ' 张'), 'run');
       }
     }
     if (failed) say(failed + ' 张没出来：' + lastErr);
+    /* 收尾：顶栏定格成总结，20 秒后自动收掉，别一直挂着 */
+    var endTxt = '提示词页 · 完成 ' + finished + '/' + ids.length + ' 张'
+      + (failed ? ' · 失败 ' + failed + '（' + lastErr + '）' : '');
+    topStatus(endTxt, failed ? 'err' : 'ok');
+    topStatusClear(endTxt);
   }
 
   async function generate(){
@@ -11101,12 +11603,15 @@ setInterval(refreshPool, 10000);
     }
     if (stop){ stop.hidden = false; stop.disabled = false; }
     syncStopBtn();
+    topStatus('提示词页 · 正在提交…', 'run');
 
     var taskId = 'pg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     var ids = [], topics = [];
+    /* 出图一开始就快照这一批：中途切系列 / 切收藏夹都不能让循环被 S.items 置空打断 */
+    var items = S.items.slice();
     try{
-      for (var i = 0; i < S.items.length; i++){
-        var it = S.items[i];
+      for (var i = 0; i < items.length; i++){
+        var it = items[i];
         var topic = (it.food_zh || it.food || '配图').slice(0, 60);
         var res = await submitGenerate({
           mode: 'image', topic: topic, prompt: it.prompt || '',
@@ -11114,12 +11619,15 @@ setInterval(refreshPool, 10000);
         });
         ids.push(res.job_id); topics.push(topic);
         S.jobs = ids.slice();
-        if (btn) btn.textContent = '已提交 ' + ids.length + '/' + S.items.length + '…';
+        if (btn) btn.textContent = '已提交 ' + ids.length + '/' + items.length + '…';
+        topStatus('提示词页 · 已提交 ' + ids.length + '/' + items.length + '…', 'run');
       }
       await pollJobs(ids, topics, btn);
     }catch(e){
       say('出图失败：' + e.message);
       if (el('pgPvMeta')) el('pgPvMeta').textContent = '提交失败';
+      var errTxt = '提示词页 · 出图失败：' + e.message;
+      topStatus(errTxt, 'err'); topStatusClear(errTxt);
     }finally{
       S.busy = false; S.gen = false; S.stopping = false;
       if (btn){
@@ -11162,6 +11670,9 @@ setInterval(refreshPool, 10000);
     S.jobs = []; S.stopping = false;
     clearParams();                                   // 六个可改字段一起清
     resetOut();                                      // 提示词列表 / 中文骨架 / 预览 / 下载全清
+    /* 连会话快照一起抹掉，不然刷新页面又把刚清空的东西恢复回来 */
+    clearTimeout(_psT);
+    try{ localStorage.removeItem(PS_KEY); }catch(e){}
     say('提示词页已清空，其他分组没动');
   }
 
@@ -11177,6 +11688,7 @@ setInterval(refreshPool, 10000);
     S.cur = '';
     S.genderTouched = false;
     paintSeries();
+    paintFields();
     var cs = curSeries();
     S.shot = ((cs && cs.shots) || [{}])[0].id || 'full';
     S.tone = ((cs && cs.tones) || [{}])[0].id || 'pop';
@@ -11188,7 +11700,12 @@ setInterval(refreshPool, 10000);
     if (first){ pick(first); } else { S.gender = ''; paintGender(); }
     paintFlavorHint();
     paintPlan();
-    resetOut();
+    /* 切系列只换左侧表单：右侧提示词、预览和轮询一律原样留着，无论是否在出图。
+       以前这里无条件 resetOut()，把 S.items 置空 → 出图循环提前结束，
+       预览也被清掉；非出图时切一下系列也把攒好的提示词清空，用户以为白干了。
+       想清空右侧请用页头「一键清空」或本页的重置入口，切系列不承担清空职责。 */
+    say(S.gen ? '已切换系列，正在出的图和右侧提示词都保留' : '已切换系列，右侧提示词和预览已保留');
+    savePromptSoon();
   }
 
   function loadCatalog(){
@@ -11199,6 +11716,7 @@ setInterval(refreshPool, 10000);
         S.sid = cat.default_series
           || ((cat.series || [])[0] || {}).id || '';
         paintSeries();
+        paintFields();
         paintCount();
         var cs = curSeries();
         S.shot = ((cs && cs.shots) || [{}])[0].id || 'full';
@@ -11210,9 +11728,978 @@ setInterval(refreshPool, 10000);
         if (first){ pick(first); } else { paintGender(); }
         paintFlavorHint();
         paintPlan();
+        /* 恢复上次会话：左侧系列/主题/参数 + 右侧提示词和出的图原样回来。
+           必须放在 catalog 加载后（依赖系列表重建控件），且覆盖上面的默认 pick。 */
+        var snap = loadPromptSession();
+        if (snap) restorePromptSession(snap);
       })
       .catch(function(e){
         el('pgRes').innerHTML = '<div class="pg-empty">主题表没读出来：' + e.message + '</div>';
+      });
+  }
+
+  /* ================= 我的提示词（收藏夹）=================
+     只存「标题 + 成品提示词」。不碰 prompt_studio 的模板与槽位，
+     所以用户在里面怎么改都伤不到内置四个系列，也不需要校验占位符。 */
+  var LIB = {data: null, gid: '', kind: 'group', q: '', busy: false,
+             built: {}, saveTo: '', pending: null, shown: [], wheelGrab: false};
+
+  /* 上次存到哪个分组：刷新后还记得，不然每次都从「未分组」开始，
+     用户存了十次十条全堆在临时分组里 */
+  function libSaveToGet(){
+    if (LIB.saveTo) return LIB.saveTo;
+    try { LIB.saveTo = localStorage.getItem('iw_lib_save_to') || ''; } catch (e) {}
+    return LIB.saveTo;
+  }
+  function libSaveToSet(gid){
+    LIB.saveTo = gid || '';
+    try {
+      if (gid) localStorage.setItem('iw_lib_save_to', gid);
+    } catch (e) {}
+  }
+
+  function libPost(path, body){
+    return fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(body || {}), cache: 'no-store'})
+      .then(function(r){ return r.json(); });
+  }
+
+  function seriesLabel(){
+    var cs = curSeries() || {};
+    return cs.name || '提示词工坊';
+  }
+
+  function openLib(){
+    var dlg = el('pLibDlg'); if (!dlg) return;
+    if (!dlg.open) dlg.showModal();
+    libLoad();
+  }
+
+  function libLoad(){
+    var list = el('plibList');
+    if (list) list.innerHTML = '<div class="plib-empty">读取中…</div>';
+    fetch('/api/prompt/lib', {cache: 'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!d || !d.ok){
+          if (list) list.innerHTML = '<div class="plib-empty">读不出来：'
+            + ((d && d.error) || '接口没返回') + '</div>';
+          return;
+        }
+        LIB.data = d;
+        var gs = (d.groups || []).filter(function(g){ return !g.builtin; });
+        /* 记住当前位置：在内置系列里看完、存完一份，别被踢回我的分组 */
+        var keep;
+        if (LIB.kind === 'builtin'){
+          keep = ((S.cat && S.cat.series) || []).some(function(s){ return s.id === LIB.gid; });
+        } else {
+          keep = gs.some(function(g){ return g.id === LIB.gid; });
+        }
+        if (!keep){ LIB.kind = 'group'; LIB.gid = (gs[0] || {}).id || ''; }
+        paintLib();
+      })
+      .catch(function(e){
+        if (list) list.innerHTML = '<div class="plib-empty">接口不通：' + e.message + '</div>';
+      });
+  }
+
+  function miniBtn(text, fn){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'pg-mini'; b.textContent = text;
+    b.onclick = fn;
+    return b;
+  }
+
+  /* 分组行 = 可点的主体 + 行尾的「改 / 删」。
+     以前这两个操作堆在右上角，和「新增一条」挤成一排，看半天才知道管的是左栏 */
+  function libGroupBtn(gid, name, count, kind, tag, tagTitle, canManage){
+    var row = document.createElement('div');
+    row.className = 'plib-g' + (LIB.kind === kind && LIB.gid === gid ? ' on' : '');
+    row.dataset.gid = gid;
+    var main = document.createElement('button');
+    main.type = 'button'; main.className = 'plib-g-main';
+    var sp = document.createElement('span'); sp.textContent = name;
+    main.appendChild(sp);
+    if (tag){
+      var t = document.createElement('span');
+      t.className = 'plib-tag'; t.textContent = tag;
+      if (tagTitle) t.title = tagTitle;
+      main.appendChild(t);
+    }
+    main.onclick = function(){ LIB.kind = kind; LIB.gid = gid; paintLib(); };
+    row.appendChild(main);
+    if (canManage){
+      row.classList.add('has-ops');
+      var ops = document.createElement('span');
+      ops.className = 'plib-g-ops';
+      var ren = document.createElement('button');
+      ren.type = 'button'; ren.className = 'plib-op'; ren.textContent = '改';
+      ren.title = '重命名这个分组';
+      ren.onclick = function(ev){ ev.stopPropagation(); libRenameGroup(gid); };
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'plib-op del'; del.textContent = '删';
+      del.title = '删掉这个分组和里面的条目';
+      del.onclick = function(ev){ ev.stopPropagation(); libDropGroup(gid); };
+      ops.appendChild(ren); ops.appendChild(del);
+      row.appendChild(ops);
+    }
+    var i = document.createElement('i'); i.textContent = String(count || 0);
+    row.appendChild(i);
+    return row;
+  }
+
+  function libRenameGroup(gid){
+    var g = libFindGroup(gid);
+    var row = document.querySelector('.plib-g[data-gid="' + gid + '"]');
+    if (!g || !row) return;
+    var main = row.querySelector('.plib-g-main');
+    if (!main) return;
+    /* 就地改名：输入框长在这一行里，不飞到右上角的工具条去 */
+    var inp = document.createElement('input');
+    inp.className = 'plib-g-input';
+    inp.value = g.name || '';
+    inp.autocomplete = 'off';
+    row.replaceChild(inp, main);
+    inp.focus(); inp.select();
+    var done = false;
+    var back = function(){ if (inp.parentNode === row) row.replaceChild(main, inp); };
+    var commit = function(){
+      if (done) return;
+      var v = inp.value.trim();
+      if (!v || v === g.name){ done = true; back(); return; }
+      done = true;
+      libPost('/api/prompt/lib/group', {op: 'rename', group: g.id, name: v})
+        .then(function(res){
+          if (!res || !res.ok){
+            say((res && res.error) || '没改成');
+            done = false; back();
+            return;
+          }
+          say('已改名为「' + v + '」');
+          LIB.data = null; libLoad();
+        })
+        .catch(function(e){ say('接口不通：' + e.message); done = false; back(); });
+    };
+    inp.onblur = commit;
+    inp.onkeydown = function(ev){
+      if (ev.key === 'Enter'){ ev.preventDefault(); commit(); }
+      if (ev.key === 'Escape'){ done = true; back(); }
+    };
+  }
+
+  function libDropGroup(gid){
+    var g = libFindGroup(gid);
+    if (!g) return;
+    if (!confirm('删掉分组「' + g.name + '」和里面的 ' + (g.count || 0) + ' 条提示词？删了没法恢复。'))
+      return;
+    libPost('/api/prompt/lib/drop', {group: g.id}).then(function(res){
+      if (!res || !res.ok){ say((res && res.error) || '没删掉'); return; }
+      say('已删除分组「' + g.name + '」');
+      LIB.data = null;
+      if (LIB.gid === gid){ LIB.kind = 'group'; LIB.gid = 'g-default'; }
+      libLoad();
+    }).catch(function(e){ say('接口不通：' + e.message); });
+  }
+
+  function libGroups(){
+    return ((LIB.data && LIB.data.groups) || []).filter(function(g){ return !g.builtin; });
+  }
+
+  function libFindGroup(gid){
+    var hit = null;
+    libGroups().forEach(function(g){ if (g.id === gid) hit = g; });
+    return hit;
+  }
+
+  function libSeries(sid){
+    var hit = null;
+    ((S.cat && S.cat.series) || []).forEach(function(s){ if (s.id === sid) hit = s; });
+    return hit;
+  }
+
+  function paintLib(){
+    var d = LIB.data; if (!d) return;
+    var groups = libGroups();
+    var side = el('plibSide'); if (!side) return;
+    side.innerHTML = '';
+    /* 内置四个系列放最上面：它们是「看和抄」的来源，用户自己的分组是需要经营的部分 */
+    var series = ((S.cat && S.cat.series) || []);
+    if (series.length){
+      var h1 = document.createElement('h5'); h1.textContent = '内置系列 · 只读';
+      side.appendChild(h1);
+      series.forEach(function(s){
+        side.appendChild(libGroupBtn(s.id, s.name, (s.flavors || []).length, 'builtin',
+          '内置', '内置系列只读，能看能抄，改不了原件'));
+      });
+    }
+    var h2 = document.createElement('h5'); h2.textContent = '我的分组';
+    side.appendChild(h2);
+    /* 「未分组」是兜底落点，不是正式货架，所以永远排在最后并挂「临时」标 */
+    var mine = groups.filter(function(g){ return g.id !== 'g-default'; });
+    var temp = groups.filter(function(g){ return g.id === 'g-default'; });
+    mine.concat(temp).forEach(function(g){
+      var isTemp = g.id === 'g-default';
+      side.appendChild(libGroupBtn(g.id, g.name, g.count, 'group',
+        isTemp ? '临时' : '',
+        isTemp ? '没指定分组时先放这儿，条目随时能挪到别的分组' : '',
+        !isTemp));
+    });
+    /* 新增分组的入口就贴在我的分组下面，建完直接落在眼前这一栏 */
+    var add = document.createElement('button');
+    add.type = 'button'; add.className = 'plib-add'; add.textContent = '＋ 新建分组';
+    add.onclick = askNewGroup;
+    side.appendChild(add);
+    var cnt = el('plibCount');
+    if (cnt) cnt.textContent = d.total + ' 条 · ' + groups.length + ' 个分组';
+    paintLibMain();
+  }
+
+  function paintLibMain(){
+    var list = el('plibList'), hint = el('plibHint');
+    var copy = el('plibCopy');
+    var addBtn = el('plibAdd');
+    var useAll = el('plibUseAll');
+    if (!list) return;
+    if (copy) copy.hidden = true;
+    if (addBtn) addBtn.hidden = true;
+    if (useAll) useAll.hidden = true;
+    LIB.shown = [];
+    list.innerHTML = '';
+
+    if (LIB.kind === 'builtin'){
+      var s = libSeries(LIB.gid);
+      if (!s){ list.innerHTML = '<div class="plib-empty">左侧选一个系列</div>'; return; }
+      if (hint){
+        hint.textContent = '共 ' + (s.flavors || []).length
+          + ' 条 · 点「提示词」看完整内容，想改就先存一份到我的分组';
+      }
+      if (copy) copy.hidden = false;
+      var q0 = LIB.q.toLowerCase();
+      var fl = (s.flavors || []).filter(function(f){
+        if (!q0) return true;
+        return (f.zh || '').toLowerCase().indexOf(q0) >= 0
+          || (f.en || '').toLowerCase().indexOf(q0) >= 0;
+      });
+      if (!fl.length){
+        list.innerHTML = '<div class="plib-empty">没有匹配的条目，换个词试试。</div>';
+        return;
+      }
+      fl.forEach(function(f){ list.appendChild(paintBuiltinRow(f, s)); });
+      return;
+    }
+
+    var g = libFindGroup(LIB.gid);
+    if (!g){ list.innerHTML = '<div class="plib-empty">左侧选一个分组</div>'; return; }
+    if (g.id === 'g-default'){
+      if (hint) hint.textContent = '临时分组 · 没指定分组时先放这儿，点条目上的「编辑」能改内容或挪到别的分组';
+    } else if (hint){
+      hint.textContent = '共 ' + (g.count || 0) + ' 条'
+        + (LIB.q ? ' · 搜索「' + LIB.q + '」' : '');
+    }
+    /* 「未分组」是默认落点，删了就没地方存，所以行上不给改 / 删 */
+    if (addBtn) addBtn.hidden = false;
+    var q = LIB.q.toLowerCase();
+    var items = (g.items || []).filter(function(it){
+      if (!q) return true;
+      return (it.title || '').toLowerCase().indexOf(q) >= 0
+        || (it.prompt || '').toLowerCase().indexOf(q) >= 0
+        || (it.prompt_zh || '').toLowerCase().indexOf(q) >= 0;
+    });
+    if (!items.length){
+      list.innerHTML = '<div class="plib-empty">'
+        + (LIB.q ? '没有匹配的条目，换个词试试。'
+                 : '这个分组还空着。点右上「新增一条」自己写，或者在工坊里拼好点「存起来」。')
+        + '</div>';
+      return;
+    }
+    items.forEach(function(it){ list.appendChild(paintLibRow(it, g.id)); });
+    LIB.shown = items;              // 「整组载入」载的就是眼下列表里这几条
+    /* 整组载入：列表里几条就载几条（搜过就只载搜出来的），跟一次生成 N 条同一个样子 */
+    if (useAll){
+      useAll.hidden = false;
+      useAll.title = '把列表里这 ' + items.length + ' 条一起载入，效果同一次生成 '
+        + items.length + ' 条，改完再点「生成图片」';
+    }
+  }
+
+  /* ---------- 内置系列：只读查看完整提示词 ----------
+     模板在服务端，点开才现拼（缓存住），拼出来的是成品句，跟「工坊生成」一模一样。
+     用户能看能抄，但改不了内置模板本身。 */
+  function getBuiltin(sid, cb){
+    if (LIB.built[sid]) return cb(LIB.built[sid], null);
+    fetch('/api/prompt/lib/builtin?series=' + encodeURIComponent(sid), {cache: 'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (!d || !d.ok){ cb(null, (d && d.error) || '没拼出来'); return; }
+        var map = {};
+        (d.items || []).forEach(function(it){ map[it.flavor] = it; });
+        LIB.built[sid] = map;
+        cb(map, null);
+      })
+      .catch(function(e){ cb(null, '接口不通：' + e.message); });
+  }
+
+  function builtinFill(wrap, s, f, map, err){
+    wrap.innerHTML = '';
+    if (err || !map || !map[f.id]){
+      var bad = document.createElement('div');
+      bad.className = 'plib-empty';
+      bad.style.padding = '14px';
+      bad.textContent = err || '这条没拼出提示词';
+      wrap.appendChild(bad);
+      return;
+    }
+    var one = map[f.id];
+    var h1 = document.createElement('div');
+    h1.className = 'plib-sec'; h1.textContent = '英文提示词 · 直接可出图';
+    var p1 = document.createElement('pre');
+    p1.className = 'plib-pre'; p1.textContent = one.prompt || '';
+    wrap.appendChild(h1); wrap.appendChild(p1);
+    if (one.prompt_zh){
+      var h2 = document.createElement('div');
+      h2.className = 'plib-sec'; h2.textContent = '中文骨架';
+      var p2 = document.createElement('pre');
+      p2.className = 'plib-pre zh'; p2.textContent = one.prompt_zh;
+      wrap.appendChild(h2); wrap.appendChild(p2);
+    }
+    /* 看过了才决定要不要带走：载入 / 存档放在正文底下，行首只留最常用的两个 */
+    var foot = document.createElement('div');
+    foot.className = 'plib-it-f';
+    foot.appendChild(miniBtn('载入生图', function(){ builtinUse(s, f, false); }));
+    foot.appendChild(miniBtn('存进我的提示词', function(){ builtinSave(s, f); }));
+    wrap.appendChild(foot);
+  }
+
+  function paintBuiltinRow(f, s){
+    var art = document.createElement('article');
+    art.className = 'plib-it plib-builtin';
+    var head = document.createElement('div');
+    head.className = 'plib-it-h';
+    var b = document.createElement('b'); b.textContent = f.zh || f.en || '';
+    var em = document.createElement('em');
+    em.textContent = [f.en, ((f.colors || []).map(function(c){
+      return c.zh || c.en; })).filter(Boolean).join('＋')].filter(Boolean).join(' · ');
+    head.appendChild(b); head.appendChild(em);
+
+    var wrap = document.createElement('div');
+    wrap.style.display = 'none';
+
+    var toggleBtn = miniBtn('提示词', function(){ toggle(); });
+    var open = false, loaded = false;
+    function fill(){
+      loaded = true;
+      wrap.innerHTML = '';
+      var wait = document.createElement('div');
+      wait.className = 'plib-empty'; wait.style.padding = '14px';
+      wait.textContent = '拼装中…';
+      wrap.appendChild(wait);
+      getBuiltin(s.id, function(map, err){ builtinFill(wrap, s, f, map, err); });
+    }
+    function toggle(){
+      open = !open;
+      art.classList.toggle('open', open);
+      wrap.style.display = open ? '' : 'none';
+      toggleBtn.textContent = open ? '收起' : '提示词';
+      if (open && !loaded) fill();
+    }
+    /* 整行标题区都能点开提示词，不必精确瞄准「提示词」按钮；
+       按钮自己有 onclick，冒泡到这里要靠 closest('button') 挡掉，否则会连开两次 */
+    head.onclick = function(e){
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      toggle();
+    };
+
+    head.appendChild(toggleBtn);
+    head.appendChild(miniBtn('出图', function(){ builtinUse(s, f, true); }));
+
+    art.appendChild(head); art.appendChild(wrap);
+    return art;
+  }
+
+  function builtinUse(s, f, run){
+    getBuiltin(s.id, function(map, err){
+      var one = map && map[f.id];
+      if (!one){ say(err || '这条没拼出提示词'); return; }
+      libUse({title: f.zh || f.en || '内置提示词', prompt: one.prompt,
+              prompt_zh: one.prompt_zh || ''}, run,
+             {kind: 'builtin', series: s.id, flavor: f.id, series_name: s.name || '',
+              title: f.zh || f.en || ''});
+    });
+  }
+
+  /* 内置条目「存进我的提示词」：先让人选清楚落哪个分组再存。
+     以前静默存，默认落「未分组」，用户存完找不到也换不了地方 */
+  function builtinSave(s, f){
+    getBuiltin(s.id, function(map, err){
+      var one = map && map[f.id];
+      if (!one){ say(err || '这条没拼出提示词'); return; }
+      openSaveOne({
+        title: f.zh || f.en || '内置提示词',
+        prompt: one.prompt,
+        prompt_zh: one.prompt_zh || '',
+        src: (s.name || '') + ' · ' + (f.zh || f.en || ''),
+        tip: '内置系列的原件不能改，这一下会另存成你的一条新提示词（英文和中文骨架一起存）。'
+      });
+    });
+  }
+
+  function paintLibRow(it, gid){
+    var art = document.createElement('article');
+    art.className = 'plib-it';
+    var head = document.createElement('div');
+    head.className = 'plib-it-h';
+    var b = document.createElement('b'); b.textContent = it.title || '未命名提示词';
+    var em = document.createElement('em'); em.textContent = it.from || '';
+    head.appendChild(b); head.appendChild(em);
+    head.appendChild(miniBtn('出图', function(){
+      libUse(it, true, {kind: 'mine', gid: gid, id: it.id, title: it.title || ''});
+    }));
+    head.appendChild(miniBtn('载入', function(){
+      libUse(it, false, {kind: 'mine', gid: gid, id: it.id, title: it.title || ''});
+    }));
+    head.appendChild(miniBtn('编辑', function(){ libEditItem(art, it, gid); }));
+    head.appendChild(miniBtn('删', function(){
+      if (!confirm('删掉「' + (it.title || '') + '」？删了没法恢复。')) return;
+      libPost('/api/prompt/lib/drop', {group: gid, id: it.id}).then(function(res){
+        if (!res || !res.ok){ say((res && res.error) || '没删掉'); return; }
+        say('已删除');
+        LIB.data = null; libLoad();
+      }).catch(function(e){ say('接口不通：' + e.message); });
+    }));
+    var body = document.createElement('p');
+    body.className = 'plib-it-b';
+    body.textContent = it.prompt || '';
+    body.title = '点一下展开 / 收起';
+    body.onclick = function(){ art.classList.toggle('open'); };
+    art.appendChild(head); art.appendChild(body);
+
+    /* 中文骨架：和英文是同一条的两个语言版本，存的时候一起存、载入时一起带回去。
+       老条目没有这段，给一行淡提示，别让人以为界面漏了 */
+    var zhBox = document.createElement('div');
+    zhBox.className = 'plib-it-zh' + ((it.prompt_zh || '').trim() ? '' : ' no-zh');
+    var zhLab = document.createElement('i');
+    var zhP = document.createElement('p');
+    if ((it.prompt_zh || '').trim()){
+      zhLab.textContent = '中文骨架';
+      zhP.textContent = it.prompt_zh;
+    } else {
+      zhLab.textContent = '没有中文骨架';
+      zhP.textContent = '这是早期存的条目，当时只留下了英文。点「编辑」补一段中文，'
+        + '或者从内置系列重新存一次（现在会把英文和中文一起存）。';
+    }
+    zhBox.appendChild(zhLab); zhBox.appendChild(zhP);
+    zhBox.onclick = function(){ art.classList.toggle('open'); };
+    art.appendChild(zhBox);
+    return art;
+  }
+
+  /* 条目就地变成编辑态：原来的标题行和正文直接换成输入框，
+     不是在下面再长一份副本（看着像 bug，也分不清哪个才是真的） */
+  function libEditItem(art, it, gid){
+    var old = art.querySelector('.plib-edit-box');
+    if (old){ old.querySelector('input').focus(); return; }
+    art.classList.add('editing');
+    var box = document.createElement('div');
+    box.className = 'plib-edit-box';
+
+    var tt = document.createElement('input');
+    tt.value = it.title || '';
+    tt.placeholder = '标题';
+    tt.autocomplete = 'off';
+
+    var ta = document.createElement('textarea');
+    ta.value = it.prompt || '';
+    ta.placeholder = '提示词正文（英文为主，中文也行）';
+
+    var zlab = document.createElement('span');
+    zlab.className = 'plib-edit-lab';
+    zlab.textContent = '中文骨架（可选，留空也能存）';
+    var taZh = document.createElement('textarea');
+    taZh.className = 'zh';
+    taZh.value = it.prompt_zh || '';
+    taZh.placeholder = '这条提示词的中文版。填了以后载入生图，下面的「中文骨架」框会直接带出内容。';
+
+    var row = document.createElement('div');
+    row.className = 'plib-edit-row';
+    var lab = document.createElement('span'); lab.textContent = '所在分组';
+    var sel = document.createElement('select');
+    /* 跟左栏同序：正式分组在前，「未分组」是兜底所以压最后 */
+    var _gs = libGroups();
+    _gs.filter(function(g){ return g.id !== 'g-default'; })
+       .concat(_gs.filter(function(g){ return g.id === 'g-default'; }))
+       .forEach(function(g){
+      var o = document.createElement('option');
+      o.value = g.id;
+      o.textContent = g.name + (g.id === 'g-default' ? '（临时）' : '');
+      sel.appendChild(o);
+    });
+    sel.value = gid;
+    row.appendChild(lab); row.appendChild(sel);
+
+    var foot = document.createElement('div');
+    foot.className = 'plib-edit-f';
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'btn ghost mini'; cancel.textContent = '取消';
+    var ok = document.createElement('button');
+    ok.type = 'button'; ok.className = 'btn primary mini'; ok.textContent = '保存';
+
+    var close = function(){
+      art.classList.remove('editing');
+      if (box.parentNode) box.parentNode.removeChild(box);
+    };
+    cancel.onclick = close;
+    ok.onclick = function(){
+      var prompt = ta.value.trim();
+      if (!prompt){ say('提示词不能是空的'); ta.focus(); return; }
+      var title = tt.value.trim() || it.title || '未命名提示词';
+      var to = sel.value;
+      ok.disabled = true; ok.textContent = '存着…';
+      libPost('/api/prompt/lib/item',
+        {group: gid, id: it.id, title: title, prompt: prompt, to_group: to,
+         prompt_zh: taZh.value.trim()})
+        .then(function(res){
+          if (!res || !res.ok){
+            say((res && res.error) || '没保存上');
+            ok.disabled = false; ok.textContent = '保存';
+            return;
+          }
+          var moved = res.moved_to && res.moved_to !== gid;
+          say(moved
+            ? ('已保存并挪到「' + ((res.group_name) || '新分组') + '」')
+            : ('已保存「' + title + '」'));
+          LIB.data = null;
+          libLoad();                        // 内容、条数、分组计数一起刷新
+        })
+        .catch(function(e){
+          say('接口不通：' + e.message);
+          ok.disabled = false; ok.textContent = '保存';
+        });
+    };
+
+    box.appendChild(tt); box.appendChild(ta);
+    box.appendChild(zlab); box.appendChild(taZh);
+    box.appendChild(row);
+    foot.appendChild(cancel); foot.appendChild(ok);
+    box.appendChild(foot);
+    art.appendChild(box);
+    var hotkey = function(ev){
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter'){ ev.preventDefault(); ok.click(); }
+      if (ev.key === 'Escape'){ ev.preventDefault(); close(); }
+    };
+    ta.onkeydown = hotkey;
+    taZh.onkeydown = hotkey;
+    /* 小窗口下整张编辑卡比列表还高，底部按钮会被顶出视野。
+       打开时把按钮滚进来，别让人以为没有「保存」 */
+    setTimeout(function(){
+      if (foot.parentNode) foot.scrollIntoView({block: 'nearest'});
+    }, 30);
+    ta.focus();
+    ta.setSelectionRange(0, 0);
+  }
+
+  /* 从收藏里调一条：载入工坊后走原来的 render + generate，
+     不新写一套出图链路，预览、下载、停止全都自动有。
+     ref 记着这条是从哪来的，决定「存起来」是新增、覆盖还是另存。 */
+  function libUse(it, run, ref){
+    var dlg = el('pLibDlg'); if (dlg && dlg.open) dlg.close();
+    render([{name: it.title || '我的提示词', food_zh: it.title || '', food: it.title || '',
+             prompt: it.prompt || '', prompt_zh: it.prompt_zh || '', seq: 0, colors: [],
+             shot: S.shot, tone: S.tone, size: '2:3', lib: true, ref: ref || null}]);
+    say(run ? '已载入，开始出图' : '已载入，改完再点「生成图片」');
+    if (run) generate();
+  }
+
+  /* 整组载入：把分组里的每一条都铺成一张卡，跟「一次生成 N 条」长得一模一样，
+     只是不自动出图——用户得先看一眼改不改，再点「生成图片（N 张）」一起出。 */
+  function libUseGroup(g, items){
+    var src = (items || []).filter(function(it){ return (it.prompt || '').trim(); });
+    if (!src.length){ say('这个分组里还没有提示词'); return; }
+    var dlg = el('pLibDlg'); if (dlg && dlg.open) dlg.close();
+    var rows = src.map(function(it, i){
+      return {name: it.title || '我的提示词', food_zh: it.title || '', food: it.title || '',
+              prompt: it.prompt || '', prompt_zh: it.prompt_zh || '', seq: i, colors: [],
+              shot: S.shot, tone: S.tone, size: '2:3', lib: true, open: true,
+              ref: {kind: 'mine', gid: g.id, id: it.id, title: it.title || ''}};
+    });
+    render(rows, '已整组载入「' + (g.name || '') + '」' + rows.length
+      + ' 条 · 点「生成图片' + (rows.length > 1 ? '（' + rows.length + ' 张）' : '')
+      + '」一次出完');
+    say('已载入 ' + rows.length + ' 条，改完再点「生成图片」');
+  }
+
+  /* 嵌入面板里鼠标停在滚动条或标题行时，原生 wheel 常常不带动右侧列表。
+     点过右侧列表区之后就把滚轮交给它；左侧分组栏仍各滚各的。 */
+  function libWheel(e){
+    var list = el('plibList'), dlg = el('pLibDlg');
+    if (!list || !dlg || !dlg.open) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('input, select, textarea, pre')) return;
+    var main = el('plibMain'), side = el('plibSide');
+    var inMain = !!(main && t && (t === main || main.contains(t)));
+    var inSide = !!(side && t && (t === side || side.contains(t)));
+    if (!inMain && (inSide || !LIB.wheelGrab)) return;
+    var max = list.scrollHeight - list.clientHeight;
+    if (max <= 0) return;
+    var d = e.deltaY;
+    if (e.deltaMode === 1) d *= 16;
+    else if (e.deltaMode === 2) d *= list.clientHeight;
+    var next = Math.max(0, Math.min(max, list.scrollTop + d));
+    if (next !== list.scrollTop){ e.preventDefault(); list.scrollTop = next; }
+  }
+
+  /* 侧栏底部的「新建分组」：输入框就地长在按钮位置上，不飞到右上角去 */
+  function askNewGroup(){
+    var side = el('plibSide'); if (!side) return;
+    var btn = side.querySelector('.plib-add');
+    var old = el('plibNewInp');
+    if (old){ old.focus(); return; }
+    if (!btn) return;
+    var inp = document.createElement('input');
+    inp.id = 'plibNewInp';
+    inp.placeholder = '分组名字，回车确认';
+    inp.autocomplete = 'off';
+    inp.style.cssText = 'width:100%;margin-top:6px;font:inherit;font-size:12px;'
+      + 'padding:6px 8px;border:1px solid var(--accent);border-radius:9px;'
+      + 'background:var(--s0);color:var(--ink)';
+    side.insertBefore(inp, btn);
+    inp.focus();
+    var done = false;
+    var back = function(){
+      done = true;
+      if (inp.parentNode) inp.parentNode.removeChild(inp);
+    };
+    var commit = function(){
+      if (done) return;
+      var name = inp.value.trim();
+      if (!name){ back(); return; }
+      done = true;
+      libPost('/api/prompt/lib/group', {op: 'new', name: name}).then(function(res){
+        if (!res || !res.ok){ say((res && res.error) || '没建成'); back(); return; }
+        say('已新建分组「' + res.name + '」');
+        LIB.data = null; LIB.kind = 'group'; LIB.gid = res.group;
+        libLoad();
+      }).catch(function(e){ say('接口不通：' + e.message); back(); });
+    };
+    inp.onblur = function(){ if (done) return; if (inp.value.trim()) commit(); else back(); };
+    inp.onkeydown = function(ev){
+      if (ev.key === 'Enter'){ ev.preventDefault(); commit(); }
+      if (ev.key === 'Escape'){ ev.preventDefault(); back(); }
+    };
+  }
+
+  /* ---------- 自己写一条 ----------
+     不预置模板、不校验占位符：标题 + 一段成品句就够了，跟「存起来」落同一张表 */
+  function libAddItem(gid){
+    var list = el('plibList'); if (!list) return;
+    var old = el('plibEditCard');
+    if (old){
+      var f0 = old.querySelector('input');
+      if (f0) f0.focus();
+      return;
+    }
+    if (list.firstElementChild && list.firstElementChild.classList.contains('plib-empty'))
+      list.innerHTML = '';
+
+    var art = document.createElement('article');
+    art.className = 'plib-it plib-edit';
+    art.id = 'plibEditCard';
+    var head = document.createElement('div');
+    head.className = 'plib-it-h';
+    var tt = document.createElement('input');
+    tt.placeholder = '标题，比如「秋天银杏人像」';
+    tt.autocomplete = 'off';
+    tt.style.flex = '1 1 auto';
+    head.appendChild(tt);
+    var ta = document.createElement('textarea');
+    ta.placeholder = '粘贴完整提示词。英文成品句最省事，中文也行，出图时原样用。';
+    var zlab = document.createElement('span');
+    zlab.className = 'plib-edit-lab';
+    zlab.textContent = '中文骨架（可选，留空也能存）';
+    var taZh = document.createElement('textarea');
+    taZh.className = 'zh';
+    taZh.placeholder = '同一句的中文版。填了以后载入生图，下方的「中文骨架」框会一起带出来。';
+    var foot = document.createElement('div');
+    foot.className = 'plib-edit-f';
+
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'btn ghost mini'; cancel.textContent = '取消';
+    var ok = document.createElement('button');
+    ok.type = 'button'; ok.className = 'btn primary mini'; ok.textContent = '保存';
+
+    var close = function(){
+      if (art.parentNode) art.parentNode.removeChild(art);
+      if (!list.children.length) paintLibMain();
+    };
+    cancel.onclick = close;
+    ok.onclick = function(){
+      var prompt = ta.value.trim();
+      var title = tt.value.trim();
+      if (!prompt){ say('提示词不能是空的'); ta.focus(); return; }
+      if (!title) title = prompt.slice(0, 24);
+      ok.disabled = true; ok.textContent = '存着…';
+      libPost('/api/prompt/lib/save', {group: gid,
+        items: [{title: title, prompt: prompt, prompt_zh: taZh.value.trim(), src: '手写'}]})
+        .then(function(res){
+          if (!res || !res.ok){
+            ok.disabled = false; ok.textContent = '保存';
+            say((res && res.error) || '没存上');
+            return;
+          }
+          say('已存进「' + res.group_name + '」');
+          LIB.data = null; libLoad();
+        })
+        .catch(function(e){
+          ok.disabled = false; ok.textContent = '保存';
+          say('接口不通：' + e.message);
+        });
+    };
+    ta.onkeydown = function(ev){
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter'){ ev.preventDefault(); ok.click(); }
+    };
+    tt.onkeydown = function(ev){
+      if (ev.key === 'Enter'){ ev.preventDefault(); ta.focus(); }
+    };
+
+    foot.appendChild(cancel); foot.appendChild(ok);
+    art.appendChild(head); art.appendChild(ta);
+    art.appendChild(zlab); art.appendChild(taZh);
+    art.appendChild(foot);
+    list.insertBefore(art, list.firstChild);
+    tt.focus();
+  }
+
+  /* ---------- 存起来 ---------- */
+  function refreshLibQuiet(cb){
+    fetch('/api/prompt/lib', {cache: 'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if (d && d.ok) LIB.data = d; if (cb) cb(); })
+      .catch(function(){ if (cb) cb(); });
+  }
+
+  function openSave(){
+    if (!S.items.length){ say('先点「生成提示词」'); return; }
+    if (!S.items.some(function(x){ return (x.prompt || '').trim(); })){ say('提示词是空的'); return; }
+    var dlg = el('pSaveDlg'); if (!dlg) return;
+    var one = S.items.length === 1;
+    var ref = one ? (S.items[0].ref || null) : null;
+    /* 从我自己的条目载进来的：就地改回原来那条。不新建，否则改三次就有三份，
+       收藏夹很快就变成一堆近义条目，用户还得自己删 */
+    if (ref && ref.kind === 'mine'){ saveMine(ref); return; }
+    /* 整组载入进来的多条：改完存就整组写回各自原来的条目，不再另存一份堆在后面 */
+    var allMine = !one && S.items.every(function(x){ return x.ref && x.ref.kind === 'mine'; });
+    if (allMine){ saveMineGroup(); return; }
+    var fromBuiltin = !!(ref && ref.kind === 'builtin');
+    LIB.pending = null;
+    /* 先把框开出来再补分组：等接口回来才 showModal，点下去会有一秒像没反应 */
+    paintSaveGroups();
+    el('psTitleLab').hidden = !one;
+    el('psTitle').hidden = !one;
+    el('psTitle').value = one ? (S.items[0].name || S.items[0].food_zh || '') : '';
+    el('psNewName').hidden = true;
+    el('psNewName').value = '';
+    el('psTip').textContent = !one
+      ? ('这 ' + S.items.length + ' 条会各用自己的主题名做标题，英文与中文骨架一起存进这个分组。')
+      : (fromBuiltin
+          ? '这是内置系列的成品句，原件不能改，会另存成你的一条新提示词（英文和中文骨架一起存）。'
+          : '英文提示词和下面的中文骨架会一起存（手改的部分也算）。以后点「载入」回来，两段都还在。');
+    if (!dlg.open) dlg.showModal();
+    if (one) el('psTitle').focus();
+    if (!LIB.data) refreshLibQuiet(function(){ paintSaveGroups(); });
+  }
+
+  /* 单条存档（内置条目用）：内容先挂在 LIB.pending 上，doSave 认得它 */
+  function openSaveOne(o){
+    var dlg = el('pSaveDlg'); if (!dlg) return;
+    LIB.pending = o;
+    paintSaveGroups();
+    el('psTitleLab').hidden = false;
+    el('psTitle').hidden = false;
+    el('psTitle').value = o.title || '';
+    el('psNewName').hidden = true;
+    el('psNewName').value = '';
+    el('psTip').textContent = o.tip || '会另存成一条新的，原来那份不动。';
+    if (!dlg.open) dlg.showModal();
+    el('psTitle').focus();
+    el('psTitle').select();
+    if (!LIB.data) refreshLibQuiet(function(){ paintSaveGroups(); });
+  }
+
+  /* 原地更新：标题不动，只把自己改过的那段提示词写回去 */
+  function saveMine(ref){
+    var it = S.items[0] || {};
+    var prompt = (it.prompt || '').trim();
+    if (!prompt){ say('提示词是空的'); return; }
+    var btn = el('pgSave');
+    if (btn) btn.disabled = true;
+    libPost('/api/prompt/lib/item',
+      {group: ref.gid, id: ref.id, prompt: prompt, prompt_zh: zhOfItems()})
+      .then(function(res){
+        if (!res || !res.ok){
+          say((res && res.error) || '没更新上，可能这条已经被删了');
+          return;
+        }
+        var t = (res.item && res.item.title) || ref.title || '';
+        say('已更新「' + t + '」');
+        LIB.data = null;
+      })
+      .catch(function(e){ say('接口不通：' + e.message); })
+      .finally(function(){ if (btn) btn.disabled = false; });
+  }
+
+  /* 整组更新：每条写回各自原来的条目（只认 kind:'mine' 的来源，
+     内置系列的条目永远走「另存」，这条路碰不到内置原件） */
+  function saveMineGroup(){
+    var updatable = [];
+    S.items.forEach(function(x, idx){
+      if ((x.prompt || '').trim() && x.ref && x.ref.kind === 'mine') updatable.push([x, idx]);
+    });
+    if (!updatable.length){ say('没有可更新的内容'); return; }
+    /* 中文骨架框是几条拼起来的：没手改就各存各的原值；手改了就按空行拆回去，
+       拆不齐（条数对不上）只好按各条原来的存，别把 A 条的骨架写到 B 条头上 */
+    var zhBox = zhOfItems();
+    var joined = S.items.map(function(x){ return x.prompt_zh || ''; }).join('\n\n');
+    var parts = null, zhChanged = zhBox.trim() !== joined.trim();
+    if (zhChanged){
+      var ps = zhBox.split(/\n{2,}/);
+      if (ps.length === S.items.length) parts = ps;
+    }
+    var btn = el('pgSave');
+    if (btn) btn.disabled = true;
+    var done = 0, failed = [];
+    var seq = Promise.resolve();
+    updatable.forEach(function(pair, k){
+      var x = pair[0], idx = pair[1];
+      var zh = parts ? parts[idx] : (x.prompt_zh || '');
+      seq = seq.then(function(){
+        return libPost('/api/prompt/lib/item', {
+          group: x.ref.gid, id: x.ref.id,
+          prompt: (x.prompt || '').replace(/\r\n?/g, '\n').trim(), prompt_zh: zh});
+      }).then(function(res){
+        if (res && res.ok) done++;
+        else failed.push(x.name || x.ref.title || ('第 ' + (k + 1) + ' 条'));
+      }).catch(function(){
+        failed.push(x.name || x.ref.title || ('第 ' + (k + 1) + ' 条'));
+      });
+    });
+    seq.then(function(){
+      if (btn) btn.disabled = false;
+      var tail = (zhChanged && !parts) ? '；中文骨架是多条拼的、手改拆不开，按各条原来的存' : '';
+      if (failed.length)
+        say('更新了 ' + done + ' 条，没更新上：' + failed.join('、') + '（可能已被删）' + tail);
+      else
+        say('已更新 ' + done + ' 条' + tail);
+      LIB.data = null;
+    });
+  }
+
+  function paintSaveGroups(keep){
+    var sel = el('psGroup'); if (!sel) return;
+    var gs = ((LIB.data && LIB.data.groups) || []).filter(function(g){ return !g.builtin; });
+    if (!gs.length){ gs = [{id: 'g-default', name: '未分组'}]; }
+    var saved = libSaveToGet();
+    var want = keep || saved || sel.value || LIB.gid || '';
+    /* 「未分组」只是兜底：没存过、当前又停在未分组时，默认挑第一个正式分组，
+       免得存十次十条全堆在临时区，用户还以为换不了组 */
+    var mine = gs.filter(function(g){ return g.id !== 'g-default'; });
+    var temp = gs.filter(function(g){ return g.id === 'g-default'; });
+    if (want === 'g-default' && mine.length && !saved) want = mine[0].id;
+    sel.innerHTML = '';
+    mine.concat(temp).forEach(function(g){
+      var o = document.createElement('option');
+      o.value = g.id;
+      o.textContent = g.id === 'g-default' ? '未分组（临时）' : g.name;
+      sel.appendChild(o);
+    });
+    if (want && gs.some(function(g){ return g.id === want; })) sel.value = want;
+    else if (mine.length) sel.value = mine[0].id;
+  }
+
+  /* 点「存起来」时新分组框里还有字：先把组建出来再存。
+     以前只认回车，用户填了名字直接点存，名字被丢掉，还以为是没生效 */
+  function doSave(){
+    var nn = el('psNewName');
+    var nm = (nn && !nn.hidden) ? nn.value.trim() : '';
+    if (!nm) return doSaveInto(el('psGroup').value);
+    var ok = el('psOk');
+    if (ok){ ok.disabled = true; ok.textContent = '建组中…'; }
+    libPost('/api/prompt/lib/group', {op: 'new', name: nm})
+      .then(function(res){
+        if (!res || !res.ok){
+          say((res && res.error) || '分组没建成');
+          if (ok){ ok.disabled = false; ok.textContent = '存起来'; }
+          return;
+        }
+        say('已新建分组「' + res.name + '」');
+        LIB.data = null;
+        if (nn){ nn.hidden = true; nn.value = ''; }
+        refreshLibQuiet(function(){
+          paintSaveGroups(res.group);
+          doSaveInto(res.group);
+        });
+      })
+      .catch(function(e){
+        say('接口不通：' + e.message);
+        if (ok){ ok.disabled = false; ok.textContent = '存起来'; }
+      });
+  }
+
+  function doSaveInto(gid){
+    var pend = LIB.pending;
+    var one = pend ? true : S.items.length === 1;
+    var ref = one ? (S.items[0] && S.items[0].ref) || null : null;
+    /* 工坊里的中文骨架是个可手改的输入框，存的时候要存框里的最新内容；
+       多条时那个框是几条拼起来的，拆不回各自身上，只能各存各的原值 */
+    var zhNow = one ? zhOfItems() : '';
+    var items = [], srcIdx = [];
+    if (pend){
+      items.push({
+        title: val('psTitle') || pend.title || '未命名提示词',
+        prompt: pend.prompt,
+        prompt_zh: pend.prompt_zh || '',
+        src: pend.src || ''
+      });
+    } else {
+      S.items.forEach(function(it, si){
+        if (!(it.prompt || '').trim()) return;
+        srcIdx.push(si);
+        items.push({
+          title: one ? (val('psTitle') || it.name || '未命名提示词')
+                     : (it.name || it.food_zh || '未命名提示词'),
+          prompt: it.prompt,
+          prompt_zh: one ? zhNow : (it.prompt_zh || ''),
+          src: (ref && ref.kind === 'builtin' && ref.series_name)
+            ? (ref.series_name + ' · ' + (ref.title || ''))
+            : (seriesLabel() + ' · ' + (it.name || it.food_zh || ''))
+        });
+      });
+    }
+    if (!items.length){ say('没有可存的内容'); return; }
+    var ok = el('psOk');
+    if (ok){ ok.disabled = true; ok.textContent = '存着…'; }
+    libSaveToSet(gid);                // 下次另存默认还落这个分组
+    libPost('/api/prompt/lib/save', {group: gid, items: items})
+      .then(function(res){
+        if (!res || !res.ok){ say((res && res.error) || '没存上'); return; }
+        say('已存 ' + res.saved + ' 条到「' + res.group_name + '」');
+        /* 刚存进去的这几条就地记住落点：改完再存就是更新，不再往同一分组越叠越多。
+           内置条目 pend 走的是「另存」，不给它挂 mine 来源，原件永远动不了。 */
+        if (!pend && !(ref && ref.kind === 'builtin')
+            && res.items && res.items.length === srcIdx.length){
+          res.items.forEach(function(saved, k){
+            var it = S.items[srcIdx[k]];
+            if (it) it.ref = {kind: 'mine', gid: gid, id: saved.id,
+                              title: saved.title || it.name || ''};
+          });
+          var sb = el('pgSave'); if (sb) sb.textContent = saveLabel();
+        }
+        LIB.pending = null;
+        if (el('pSaveDlg')) el('pSaveDlg').close();
+        LIB.data = null;
+        if (el('pLibDlg') && el('pLibDlg').open) libLoad();
+      })
+      .catch(function(e){ say('接口不通：' + e.message); })
+      .finally(function(){
+        if (ok){ ok.disabled = false; ok.textContent = '存起来'; }
       });
   }
 
@@ -11227,11 +12714,21 @@ setInterval(refreshPool, 10000);
         ev.preventDefault();
       }, {passive: false});
     }
-    el('pgSeries').onchange = function(){ switchSeries(el('pgSeries').value); };
+    el('pgSeries').onchange = function(){
+      /* 最后一项是「我的提示词」入口：开完弹窗把选项改回去，
+         否则下次进来下拉停在一个不是系列的值上 */
+      if (el('pgSeries').value === '__lib__'){
+        el('pgSeries').value = S.sid;
+        openLib();
+        return;
+      }
+      switchSeries(el('pgSeries').value);
+    };
     el('pgCount').onchange = function(){
       S.count = parseInt(el('pgCount').value, 10) || 1;
       paintFlavorHint();
       paintPlan();
+      savePromptSoon();
     };
     el('pgFlavors').onchange = function(){
       var id = el('pgFlavors').value;
@@ -11248,6 +12745,11 @@ setInterval(refreshPool, 10000);
       }
     };
     el('pgBuild').onclick = build;
+    /* 左侧六个参数 + 中文骨架随手改就存，刷新后连手改的值一起回来 */
+    ['pgFood','pgTitle','pgColors','pgHair','pgHairpins','pgPhones'].forEach(function(id){
+      var e = el(id); if (e) e.addEventListener('input', savePromptSoon);
+    });
+    if (el('pgZh')) el('pgZh').oninput = function(){ fitZh(); savePromptSoon(); };
     el('pgGen').onclick = generate;
     el('pgStop').onclick = stopAll;
     el('pgDownloadAll').onclick = downloadAllZip;
@@ -11268,6 +12770,100 @@ setInterval(refreshPool, 10000);
     el('pgCopyZh').onclick = function(){
       copy(joinZh(), S.items.length > 1 ? (S.items.length + ' 条中文骨架') : '中文骨架');
     };
+
+    /* ---- 我的提示词 ---- */
+    if (el('pgSave')) el('pgSave').onclick = openSave;
+    if (el('plibClose')) el('plibClose').onclick = function(){ el('pLibDlg').close(); };
+    if (el('pLibDlg')){
+      el('pLibDlg').addEventListener('wheel', libWheel, {passive: false});
+      el('pLibDlg').addEventListener('mousedown', function(e){
+        var t = e.target, main = el('plibMain'), side = el('plibSide');
+        if (main && t && (t === main || main.contains(t))){
+          LIB.wheelGrab = true;
+          var list = el('plibList'); if (list && list.focus) list.focus({preventScroll: true});
+        } else if (side && t && (t === side || side.contains(t))){
+          LIB.wheelGrab = false;
+        }
+      });
+      el('pLibDlg').addEventListener('close', function(){ LIB.wheelGrab = false; });
+    }
+    if (el('plibSearch')){
+      el('plibSearch').oninput = function(){
+        LIB.q = el('plibSearch').value.trim();
+        paintLibMain();
+      };
+    }
+    if (el('plibAdd')){
+      el('plibAdd').onclick = function(){
+        if (LIB.kind !== 'group') return;
+        libAddItem(LIB.gid);
+      };
+    }
+    if (el('plibUseAll')){
+      el('plibUseAll').onclick = function(){
+        if (LIB.kind !== 'group') return;
+        var g = libFindGroup(LIB.gid);
+        if (!g) return;
+        libUseGroup(g, LIB.shown);
+      };
+    }
+    if (el('plibCopy')){
+      el('plibCopy').onclick = function(){
+        var btn = el('plibCopy');
+        var sid = LIB.gid;
+        if (!sid || btn.disabled) return;
+        btn.disabled = true; btn.textContent = '复制中…';
+        libPost('/api/prompt/lib/copy', {series: sid}).then(function(res){
+          if (!res || !res.ok){ say((res && res.error) || '复制失败'); return; }
+          say('已复制 ' + res.saved + ' 条到「' + res.name + '」');
+          LIB.data = null; LIB.kind = 'group'; LIB.gid = res.group;
+          libLoad();
+        }).catch(function(e){ say('接口不通：' + e.message); })
+          .finally(function(){ btn.disabled = false; btn.textContent = '复制成我的分组'; });
+      };
+    }
+
+    /* ---- 存起来 ---- */
+    if (el('psOk')) el('psOk').onclick = doSave;
+    var closeSave = function(){
+      LIB.pending = null;          // 内置单条存档的暂存，关窗就作废
+      var d = el('pSaveDlg'); if (d && d.open) d.close();
+    };
+    if (el('psCancel')) el('psCancel').onclick = closeSave;
+    if (el('psClose')) el('psClose').onclick = closeSave;
+    if (el('pSaveDlg')){
+      el('pSaveDlg').addEventListener('close', function(){ LIB.pending = null; });
+    }
+    if (el('psNewBtn')){
+      el('psNewBtn').onclick = function(){
+        var inp = el('psNewName');
+        inp.hidden = false;
+        inp.value = '';
+        inp.focus();
+      };
+    }
+    if (el('psNewName')){
+      el('psNewName').onkeydown = function(ev){
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        var name = el('psNewName').value.trim();
+        if (!name) return;
+        libPost('/api/prompt/lib/group', {op: 'new', name: name}).then(function(res){
+          if (!res || !res.ok){ say((res && res.error) || '没建成'); return; }
+          LIB.data = null;
+          fetch('/api/prompt/lib', {cache: 'no-store'})
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+              if (d && d.ok) LIB.data = d;
+              paintSaveGroups();
+              el('psGroup').value = res.group;
+              el('psNewName').hidden = true;
+              say('已新建分组「' + res.name + '」');
+            })
+            .catch(function(){ el('psNewName').hidden = true; });
+        }).catch(function(e){ say('接口不通：' + e.message); });
+      };
+    }
     ['pgFood','pgTitle','pgColors','pgHair','pgHairpins','pgPhones'].forEach(function(id){
       var e = el(id); if (!e) return;
       e.addEventListener('keydown', function(ev){ if (ev.key === 'Enter'){ ev.preventDefault(); build(); } });

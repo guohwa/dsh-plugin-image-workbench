@@ -17,7 +17,7 @@
 "size": 15824
 },
 "package.json": {
-"sha1": "a7f1606d3f8ed04c3c7b951e153b21291de59e98",
+"sha1": "62e06d3f353e77f86e6c54399437078c6460a1e2",
 "size": 1781
 },
 "scripts/fetch-style-images.mjs": {
@@ -57,8 +57,8 @@
 "size": 902
 },
 "server/app.py": {
-"sha1": "a3d1133e54568d7428180d9a682a926295517b33",
-"size": 269002
+"sha1": "2c3c26b82628801fdf8b02a4859487cf5cfede95",
+"size": 275851
 },
 "server/catalog.json": {
 "sha1": "e1103e8410cb2c4bdeb6cb36978f8a56b0cdbd81",
@@ -69,8 +69,8 @@
 "size": 4986
 },
 "server/changelog.json": {
-"sha1": "9d59a0778fa10984f513dd749a32f53fc4bdce54",
-"size": 68747
+"sha1": "cc91af5a3a8fc0ab700a3ad2c0f134fdeeb93ee8",
+"size": 70711
 },
 "server/composer.py": {
 "sha1": "9341f1b5228cd5602eff4d92ed98f76ecd8f407f",
@@ -108,9 +108,13 @@
 "sha1": "6c16ed13a8b6b4b0e169b8862b3c813f1deb3ed4",
 "size": 47853
 },
+"server/prompt_lib.py": {
+"sha1": "2409802e11900aabbdc45746c68b4f913f914020",
+"size": 14214
+},
 "server/prompt_studio.py": {
-"sha1": "4e91da239cc4f2797829ea99f3271820fee35935",
-"size": 22193
+"sha1": "befbffaff5a911aa6124167922791ecf3a238a5e",
+"size": 46038
 },
 "server/recommend.py": {
 "sha1": "138efa2f7daa2e303f74fb437f5fbc0ac09ea948",
@@ -121,16 +125,16 @@
 "size": 61
 },
 "server/smoke_check.py": {
-"sha1": "ed9030f8354740c6f87e2f668a52a54b55e95b51",
-"size": 205508
+"sha1": "4e7e4002e5c70ff7174e2814669436af66e05fd2",
+"size": 229005
 },
 "server/static/access.html": {
 "sha1": "277bcca42bb5ba255547ff2572c9777a8ea930f2",
 "size": 10369
 },
 "server/static/index.html": {
-"sha1": "ccf85161ba84b455316a3ede4c23e917fe0549b6",
-"size": 625569
+"sha1": "64a6b99fc72bd3cd524bd833e243e8c2524ad3b1",
+"size": 703369
 },
 "server/trends/fs-json.js": {
 "sha1": "6fee56df31251530a6cdeb548a60f3437b251c06",
@@ -149,5 +153,5 @@
 "size": 4709
 }
 },
-"version": "1.1.136"
+"version": "1.1.137"
 }
