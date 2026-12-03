@@ -1,23 +1,23 @@
 {
 "files": {
 "client.js": {
-"sha1": "630f5369dcce2110beb06626a365586bc7062621",
-"size": 19468
+"sha1": "9090158dde0934adbc0a91d5498107b0530009b2",
+"size": 19845
 },
 "cordis.patch.yml": {
 "sha1": "880756acbe315f988ed1037a71f45ec84067d995",
 "size": 638
 },
 "host.js": {
-"sha1": "f4f30ef98ae87ee53c3f8610b89bebe24b2b0aaf",
-"size": 45482
+"sha1": "f5b966ddf9c2c032766b2c75f8b56b3d3ab362b6",
+"size": 46059
 },
 "install.mjs": {
 "sha1": "81a30aae8f2862984a876cc340c52cfda9a1016c",
 "size": 15824
 },
 "package.json": {
-"sha1": "70d418fc7f0c12b7170ec292bca0f28f151b9b71",
+"sha1": "bc7fabe3ba204e84799f2c5dcd701d47ff3ef627",
 "size": 1781
 },
 "scripts/fetch-style-images.mjs": {
@@ -57,8 +57,8 @@
 "size": 902
 },
 "server/app.py": {
-"sha1": "e9d6a90b0f95a208b46af7a048cf5336c966e27c",
-"size": 278245
+"sha1": "c5eec0ed3383c7ec679e960bc0a01c79f605a35d",
+"size": 300745
 },
 "server/catalog.json": {
 "sha1": "e1103e8410cb2c4bdeb6cb36978f8a56b0cdbd81",
@@ -69,12 +69,12 @@
 "size": 4986
 },
 "server/changelog.json": {
-"sha1": "a30afb511cf8c9903bd7b5d7a29d8abef45c35aa",
-"size": 70164
+"sha1": "b71f8d232f4f7dfc421ed139459efa26013ec544",
+"size": 71838
 },
 "server/composer.py": {
-"sha1": "9341f1b5228cd5602eff4d92ed98f76ecd8f407f",
-"size": 52845
+"sha1": "9be516d77252b066f8778d7f92170a4e333b6c1a",
+"size": 52978
 },
 "server/drafts.py": {
 "sha1": "0e94e8f162a98a40a0e172014d01dc265ebeaedb",
@@ -97,24 +97,28 @@
 "size": 4920
 },
 "server/pool.py": {
-"sha1": "451db2c59176c83930bd3b66ded615e72645b359",
-"size": 82811
+"sha1": "0056ca0751cc471f9fa4f7acba4e12b011dcee49",
+"size": 85639
 },
 "server/pool_admin.py": {
-"sha1": "fcb138922c1a42fb9280074ac096efa4fe288d49",
-"size": 44144
+"sha1": "0878760ad3b946c26f90ad9188d5147b306a9adb",
+"size": 44390
 },
 "server/pool_service.py": {
-"sha1": "6c16ed13a8b6b4b0e169b8862b3c813f1deb3ed4",
-"size": 47853
+"sha1": "b98f3764c72e31f76aa3c95b6e1a16fdac91697e",
+"size": 47879
 },
 "server/prompt_lib.py": {
 "sha1": "2409802e11900aabbdc45746c68b4f913f914020",
 "size": 14214
 },
 "server/prompt_studio.py": {
-"sha1": "befbffaff5a911aa6124167922791ecf3a238a5e",
-"size": 46038
+"sha1": "73d9c4f2947d4a612c9b517d17383f27a8617a55",
+"size": 55665
+},
+"server/recipes.py": {
+"sha1": "e794ff1e0fb50eb2724c91122bffd924582e4755",
+"size": 13760
 },
 "server/recommend.py": {
 "sha1": "138efa2f7daa2e303f74fb437f5fbc0ac09ea948",
@@ -125,16 +129,16 @@
 "size": 61
 },
 "server/smoke_check.py": {
-"sha1": "d67b6cb861095befb28071b890f61ec0b3520044",
-"size": 230143
+"sha1": "9efd82b06528fd3782a764b13ec6d63ea51baec6",
+"size": 263992
 },
 "server/static/access.html": {
 "sha1": "277bcca42bb5ba255547ff2572c9777a8ea930f2",
 "size": 10369
 },
 "server/static/index.html": {
-"sha1": "64a6b99fc72bd3cd524bd833e243e8c2524ad3b1",
-"size": 703369
+"sha1": "13cc953c5bad5bc2068ffb4d185c7008af26c747",
+"size": 778843
 },
 "server/trends/fs-json.js": {
 "sha1": "6fee56df31251530a6cdeb548a60f3437b251c06",
@@ -153,5 +157,5 @@
 "size": 4709
 }
 },
-"version": "1.1.138"
+"version": "1.1.139"
 }

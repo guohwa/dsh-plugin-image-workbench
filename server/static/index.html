@@ -292,6 +292,8 @@
   .pg-h{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;flex-wrap:wrap}
   .pg-h h3{margin:0;font-size:14.5px;color:var(--ink);font-weight:700}
   .pg-h span{font-size:11.5px;color:var(--ink-3)}
+  /* 左栏标题用 span.pg-h3：必须和右栏「英文提示词」的 h3 一样大小、黑体加粗 */
+  .pg-h .pg-h3{font-size:14.5px;color:var(--ink);font-weight:700}
   /* 排版预览标题下的说明，跟多图页那句一模一样；预览手机壳仍吃满剩下的高度 */
   .pg-card.prev .pg-pv-hint{font-size:11px;color:var(--ink-3);margin:0;flex:0 0 auto}
   .pg-lab{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--ink-2);
@@ -337,17 +339,19 @@
   .pg-f[hidden]{display:none!important}
   .pg-tri > div[hidden]{display:none!important}
   .pg-f input{font-size:12px;padding:4px 8px;background:var(--s0);min-width:0}
-  /* 左栏比视口高时卡片内部滚，「生成」那行粘在底部，任何窗口高度都点得到 */
+  /* 左栏比视口高时卡片内部滚；生成行紧跟参数区往上提，不再粘底留一大块空白 */
   .pg-card.left{max-height:calc(100vh - var(--hot-top,69px) - 28px);overflow:auto}
-  /* 左卡被右卡拉高后，生成本身在底部：margin-top:auto 把它推到底，
-     内容超出时可算成 0，再配 sticky 保证滚动时也点得到 */
-  .pg-gen{display:flex;align-items:flex-end;gap:8px;margin-top:auto;
-    position:sticky;bottom:-1px;background:var(--panel);padding:9px 0 2px;z-index:2}
+  .pg-gen{display:flex;align-items:flex-end;gap:8px;margin-top:8px;padding:2px 0}
   .pg-count{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--ink-3);
     flex:0 0 76px}
   .pg-count select{font:inherit;font-size:12px;padding:5px 6px;background:var(--s0);
     color:var(--ink);border:1px solid var(--line);border-radius:9px;cursor:pointer}
   .pg-gen .btn{flex:1 1 auto}
+  /* 灵感组合：最底部一排居中大按钮，跟生成行分开，一眼能看到 */
+  .ic-inspire-btn{display:block;width:100%;margin-top:auto;padding:11px 14px;
+    font-size:13.5px;letter-spacing:.02em;
+    background:var(--s2);border:1px solid var(--line-strong);color:var(--ink)}
+  .ic-inspire-btn:hover{background:var(--accent-ink);border-color:var(--accent-ink);color:var(--on-accent)}
   /* ---- 右栏结果列表 ---- */
   .pg-card.right{max-height:calc(100vh - var(--hot-top,69px) - 28px)}
   .pg-res{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;
@@ -622,7 +626,6 @@
     #pagePrompt:not([hidden]){display:block}
     .pg-wrap{display:grid;grid-template-columns:1fr}
     .pg-card.left,.pg-card.right{max-height:none}
-    .pg-gen{position:static}
     .pg-res{min-height:220px;overflow:visible}
     .pg-item-b{max-height:calc(1.55em * 10 + 9px)}
   }
@@ -747,6 +750,30 @@
   @keyframes crspin{to{transform:rotate(360deg)}}
   /* 点「随机推荐」时按钮自己也要动：转一圈的小图标 + 文字渐变呼吸，
      让人一眼看出在跑，不会以为没点上又连点几次（用户 2026-11-28） */
+  /* 场景配方弹窗：按发布场景给成套参数，卡片两列铺开 */
+  .combo-rec .cr-recipe{background:var(--chip);border:1px solid var(--line-strong);color:var(--primary-ink)}
+  .combo-rec .cr-recipe:hover{background:var(--s2)}
+  dialog#recipeDlg{width:min(880px,94vw)}
+  #recipeDlg .inner{padding:16px 18px}
+  #recipeDlg .rp-scenes{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 12px}
+  #recipeDlg .rp-tab{padding:6px 12px;border:1px solid var(--line);border-radius:8px;
+    background:var(--s1);color:var(--ink-2);font-size:12px;cursor:pointer}
+  #recipeDlg .rp-tab.on{background:var(--primary);color:var(--on-accent);border-color:var(--primary)}
+  #recipeDlg .rp-sub{font-size:11.5px;color:var(--ink-3);margin:-4px 0 10px}
+  #recipeDlg .rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #recipeDlg .rp-card{border:1px solid var(--line);border-radius:10px;padding:12px;
+    background:var(--s1);display:flex;flex-direction:column;gap:7px}
+  #recipeDlg .rp-h{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  #recipeDlg .rp-h b{font-size:13.5px;color:var(--ink)}
+  #recipeDlg .rp-tag{font-size:10.5px;padding:2px 7px;border-radius:6px;
+    background:var(--chip);color:var(--primary-ink)}
+  #recipeDlg .rp-why{font-size:11.5px;line-height:1.65;color:var(--ink-2);margin:0}
+  #recipeDlg .rp-meta{font-size:10.5px;color:var(--ink-3);line-height:1.6}
+  #recipeDlg .rp-kw{font-size:10.5px;color:var(--ink-3);background:var(--s0);
+    border:1px solid var(--line);border-radius:6px;padding:6px 8px;line-height:1.55;
+    max-height:52px;overflow:hidden}
+  #recipeDlg .rp-card .btn{align-self:flex-start}
+  @media(max-width:720px){#recipeDlg .rp-grid{grid-template-columns:1fr}}
   .combo-rec .cr-random.busy{position:relative;padding-left:31px;
     animation:crRandomPulse 1.1s ease-in-out infinite}
   .combo-rec .cr-random.busy::before{content:'';position:absolute;left:11px;top:50%;
@@ -1888,6 +1915,26 @@
   .cfg-foot #cfgResult{flex:1;min-width:0}
   #tabPool{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px;
     flex:0 1 auto;min-height:0;height:clamp(552px,calc(100vh - 250px),660px);overflow:hidden}
+  /* 当前出图接口状态牌：单行——类型 + 接口名 + 地址 + 切换段钮，细节交给下方面板 */
+  .pool-source{grid-column:1/-1;
+    background:var(--s1);border:1px solid var(--line-strong);border-radius:12px;padding:10px 13px;margin-bottom:10px}
+  .pool-source .ps-main{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .pool-source .ps-label{font-size:11.5px;color:var(--ink-3)}
+  .pool-source .ps-kind{font-size:15px;font-weight:700;color:var(--primary)}
+  .pool-source .ps-kind.third{color:var(--ok)}
+  .pool-source .ps-kind.ext{color:var(--warn-ink)}
+  .pool-source .ps-name{font-size:12px;color:var(--ink-2)}
+  .pool-source .ps-url{font-size:11.5px;color:var(--ink-3);font-family:ui-monospace,Menlo,Consolas,monospace;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px}
+  .pool-source .ps-switch{display:inline-flex;gap:4px;background:var(--s2);border-radius:9px;padding:3px;margin-left:auto}
+  .pool-source .ps-seg{border:0;background:transparent;color:var(--ink-2);font-size:12px;font-weight:600;
+    padding:5px 15px;border-radius:7px;cursor:pointer;transition:background .15s,color .15s}
+  .pool-source .ps-seg:hover{color:var(--primary)}
+  .pool-source .ps-seg.on{background:var(--primary);color:var(--s0)}
+  /* API 配置引导：状态牌框内第二行小字，不出框、不占网格格子 */
+  .ps-cfg-hint{margin:7px 2px 0;font-size:11px;color:var(--ink-3)}
+  .ps-cfg-hint a{color:var(--ink-2);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .ps-cfg-hint a:hover{color:var(--primary)}
   .pool-col{display:flex;flex-direction:column;gap:7px;min-height:0}
   .pool-left{overflow:auto;padding-right:4px}
   .pool-right{overflow:hidden}
@@ -1898,6 +1945,9 @@
   #pSvcMsg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pstate b{font-size:12.5px}
   .pstate .spacer{flex:1}
+  /* 第三方接口态：左列号池管理整块置灰（密钥/出口代理/导入账号都不适用于第三方接口） */
+  .pool-col.pool-left.disabled{opacity:.42;pointer-events:none;filter:grayscale(.5)}
+  .pool-col.pool-left.disabled .pbox,.pool-col.pool-left.disabled .prow,.pool-col.pool-left.disabled .ptip{opacity:1}
   .pmeta{color:var(--ink-3);font-size:11.5px;line-height:1.55}
   .pwarn{background:var(--warn-bg);border:1px solid var(--bd-warn);color:var(--warn-ink);border-radius:10px;
     padding:8px 11px;font-size:12px;line-height:1.6}
@@ -1931,6 +1981,10 @@
   .ptip a:hover{border-bottom-style:solid}
   #pHome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .psec{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+  /* 内置号池密钥块：标题下接口地址 / API Key 两行，行距不能贴死；
+     虚线框区隔——它说的是备用池（38651），别跟上面"当前出图接口"的在线行混成一谈 */
+  #pbKeyWrap{display:flex;flex-direction:column;gap:9px;
+    border:1px dashed var(--line-strong);border-radius:10px;padding:9px 11px;margin-top:2px}
   .psec b{font-size:12px}
   .psec .tag{font-size:11px;color:var(--ink-3)}
   .psec .tag.ok{color:var(--ok)}
@@ -1967,6 +2021,138 @@
     #tabPool .pool-right #pAccList{flex:0 0 auto;max-height:224px}
   }
   .pchip.off{color:var(--ink-3);background:var(--s2);border-color:var(--line)}
+
+  /* ---- 灵感组合弹窗（ic = inspiration combo）----
+     全走语义变量，跟着四套主题自动换色；宽屏两列：左六维选择，右四路输出 */
+  #icDlg{width:min(1180px,96vw);max-height:calc(100vh - 28px)}
+  #icDlg .inner{padding:0;display:flex;flex-direction:column;max-height:inherit}
+  #icDlg .dlg-head{padding:14px 18px;border-bottom:1px solid var(--line)}
+  #icDlg .dlg-head h3{font-size:16px}
+  #icDlg .ic-sub{font-size:11.5px;color:var(--ink-3);font-weight:400;margin-left:8px}
+  .ic-bar{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--s1);
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  /* label 文字（预设/画幅/一次出）不许折行，否则两字被挤成上下两行 */
+  .ic-bar label{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;
+    white-space:nowrap;flex:0 0 auto}
+  .ic-bar select{font:inherit;font-size:12px;padding:4px 8px;border:1px solid var(--line);
+    border-radius:7px;background:var(--s0);color:var(--ink)}
+  .ic-bar .ic-pre select{min-width:130px}
+  .ic-bar .ic-ratio select{min-width:104px}
+  .ic-bar .btn.primary{margin-left:2px}
+  .ic-dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+    padding:0;overflow:auto;flex:1 1 auto;min-width:0;max-height:44vh;align-content:center}
+  .ic-dim{background:var(--s1);border:1px solid var(--line);border-radius:12px;
+    padding:9px 10px;display:flex;flex-direction:column;gap:7px;min-width:0}
+  .ic-dim-h{display:flex;align-items:center;gap:7px}
+  .ic-dim-h .ic-n{width:22px;height:22px;flex:0 0 auto;display:flex;align-items:center;
+    justify-content:center;border-radius:6px;background:var(--accent-ink);color:var(--on-accent);
+    font-size:11px;font-weight:700}
+  .ic-dim-h b{font-size:12.5px;color:var(--ink);flex:1 1 auto;min-width:0}
+  .ic-dim-h .ic-lock{border:1px solid var(--line);background:var(--s0);color:var(--ink-3);
+    border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer;flex:0 0 auto}
+  .ic-dim-h .ic-lock.on{background:var(--accent-ink);color:var(--on-accent);border-color:var(--accent-ink)}
+  .ic-dim select{width:100%;font:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--line);
+    border-radius:7px;background:var(--s0);color:var(--ink);min-width:0}
+  .ic-dim.locked select{opacity:.72}
+  .ic-dim small{font-size:11px;color:var(--ink-3);line-height:1.5;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ic-notes{padding:0 18px 12px}
+  .ic-notes label{display:block;font-size:12px;color:var(--ink-2);margin-bottom:5px}
+  .ic-notes label i{font-style:normal;color:var(--ink-3);font-size:11px;margin-left:4px}
+  .ic-notes textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:12px;
+    padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--s0);color:var(--ink)}
+  .ic-out{margin:0 18px 12px;border:1px solid var(--line);border-radius:12px;
+    background:var(--s0);display:flex;flex-direction:column;min-height:150px;flex:1 1 auto;overflow:hidden}
+  .ic-tabs{display:flex;align-items:center;gap:2px;padding:6px 8px;background:var(--s1);
+    border-bottom:1px solid var(--line)}
+  .ic-tabs button{font:inherit;font-size:11.5px;padding:5px 11px;border:1px solid transparent;
+    background:transparent;color:var(--ink-2);border-radius:7px;cursor:pointer}
+  .ic-tabs button:hover{color:var(--ink);background:var(--s2)}
+  .ic-tabs button.on{background:var(--accent-ink);color:var(--on-accent);border-color:var(--accent-ink);font-weight:600}
+  .ic-tabs .ic-wc{font-size:11px;color:var(--ink-3);padding-right:4px}
+  .ic-text{flex:1 1 auto;margin:0;padding:12px 14px;font:inherit;font-size:12px;line-height:1.7;
+    color:var(--ink);white-space:pre-wrap;word-break:break-word;overflow:auto;max-height:30vh;background:var(--s0)}
+  .ic-checks{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid var(--line);background:var(--s1)}
+  .ic-checks span{font-size:10.5px;color:var(--accent-ink);border:1px solid var(--bd-ok);
+    background:var(--ok-bg);border-radius:20px;padding:2px 9px}
+  .ic-foot{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .ic-foot .hint{font-size:11.5px;color:var(--ink-3)}
+  /* 只把六维卡片区做成左右两排：六张卡片在左，参考图入口在右、相对卡片上下居中。
+     下面的「额外要求」和输出区仍是通栏，不被挤窄。参考图入口做成大图块，
+     传过图直接显示缩略图，比顶部小按钮显眼得多。 */
+  .ic-cards-row{display:flex;align-items:stretch;gap:10px;padding:14px 18px 4px;
+    flex:0 0 auto;overflow:hidden}
+  .ic-side{flex:0 0 132px;display:flex;align-items:center;justify-content:center;
+    padding:0;background:transparent}
+  .ic-side-ref{width:100%;height:100%;max-height:264px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:9px;cursor:pointer;padding:10px 8px;
+    border:1.5px dashed var(--line-strong);border-radius:13px;background:var(--s0);color:var(--ink)}
+  .ic-side-ref:hover{border-color:var(--accent-ink);background:var(--s2)}
+  .ic-side-thumb{width:100%;flex:1 1 auto;min-height:0;display:flex;align-items:center;
+    justify-content:center;overflow:hidden;border-radius:9px;background:var(--s2)}
+  .ic-side-thumb img{width:100%;height:100%;object-fit:cover}
+  .ic-side-ph{font-size:32px;opacity:.65;line-height:1}
+  .ic-side-t{font-size:12.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+  .ic-side-s{font-size:10.5px;color:var(--ink-3);text-align:center;line-height:1.45}
+  @media (max-width:900px){
+    .ic-side{flex-basis:94px;padding:8px 6px}
+    .ic-side-t{font-size:11px}
+  }
+  @media (max-width:820px){
+    .ic-dims{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #icDlg .ic-sub{display:none}
+  }
+
+  /* ---- 参考图控制（icRefDlg）：上传一张图，AI 看图自动拆解六维 ----
+     全走语义变量，跟四套主题走。 */
+  #icRefDlg{width:min(920px,96vw);max-height:calc(100vh - 28px)}
+  #icRefDlg .inner{padding:0;display:flex;flex-direction:column;max-height:inherit}
+  #icRefDlg .dlg-head{padding:13px 18px;border-bottom:1px solid var(--line)}
+  #icRefDlg .dlg-head h3{font-size:15px}
+  .icr-auto-body{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);
+    gap:18px;padding:18px;align-items:stretch;overflow:auto;flex:0 1 auto}
+  /* 用户传的基本都是 3:4 竖图：预览框按图片真实比例走，默认 3:4。
+     以前被网格拉成横向，竖图被 cover 裁掉上下，看着像换了一张照片。
+     极端长图夹到 1:1.35，免得把弹窗撑爆。 */
+  .icr-drop{position:relative;border:1.5px dashed var(--line-strong);border-radius:14px;
+    background:var(--s0);aspect-ratio:var(--icr-ar, 3 / 4);width:100%;
+    display:flex;align-items:center;justify-content:center;justify-self:center;align-self:start;
+    cursor:pointer;overflow:hidden;transition:border-color .15s,background .15s}
+  .icr-drop:hover,.icr-drop.drag{border-color:var(--accent-ink);background:var(--s2)}
+  .icr-ph{display:flex;flex-direction:column;align-items:center;gap:8px;
+    font-size:34px;color:var(--ink-3);text-align:center;padding:20px;pointer-events:none}
+  .icr-ph[hidden],.icr-drop img[hidden]{display:none}
+  .icr-ph b{font-size:14px;color:var(--ink);font-weight:600}
+  .icr-ph i{font-size:11.5px;color:var(--ink-3);font-style:normal;line-height:1.6;max-width:280px}
+  .icr-drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .icr-auto-side{display:flex;flex-direction:column;gap:12px;justify-content:center}
+  .icr-auto-step{display:flex;align-items:flex-start;gap:10px;font-size:12.5px;
+    color:var(--ink-2);line-height:1.5}
+  .icr-auto-step b{flex:0 0 auto;width:22px;height:22px;border-radius:50%;
+    background:var(--accent-ink);color:var(--s0);font-size:12px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+  .icr-auto-side .btn{align-self:flex-start;margin-top:6px}
+  .icr-recog{margin:0 18px 12px;padding:12px 14px;border:1px solid var(--line);
+    border-radius:10px;background:var(--s1);font-size:12.5px;color:var(--ink);
+    line-height:1.9}
+  .icr-recog b{color:var(--accent-ink);font-weight:600}
+  .icr-recog .icr-recog-h{font-size:11.5px;color:var(--ink-3);display:block;margin-bottom:4px}
+  .icr-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;
+    border-top:1px solid var(--line);flex-wrap:wrap}
+  .icr-foot .icr-status{font-size:11.5px;color:var(--ink-3);flex:1 1 auto;min-width:0}
+  .icr-foot .icr-status.busy{color:var(--accent-ink)}
+  .icr-foot .icr-status.err{color:var(--bad,#c0392b)}
+  /* 提示词匹配按钮：跑后台时转圈 + 轻微呼吸，弹窗不关，用户一眼看出在干活 */
+  .icr-match-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+  .icr-match-btn:disabled{opacity:.62;cursor:not-allowed}
+  .icr-match-btn.busy:disabled{opacity:1;cursor:progress}
+  .icr-match-btn.busy::before{content:'';width:12px;height:12px;flex:0 0 auto;
+    border:2px solid var(--accent-ink);border-top-color:transparent;border-radius:50%;
+    animation:icrSpin .75s linear infinite}
+  .icr-match-btn.busy{animation:icrPulse 1.3s ease-in-out infinite}
+  @keyframes icrSpin{to{transform:rotate(360deg)}}
+  @keyframes icrPulse{50%{opacity:.72}}
+  @media (max-width:700px){.icr-auto-body{grid-template-columns:1fr}}
 </style>
 <script>
 /* 会话失效时统一回申请页，避免各业务 fetch 各自处理 401 */
@@ -2143,6 +2329,8 @@
     <div class="combo-rec" id="comboRec">
       <span class="cr-ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.9 5.4L19 9.3l-5.1 1.9L12 16.6l-1.9-5.4L5 9.3l5.1-1.9L12 2z"/><path d="M18.5 15l.8 2.3 2.3.8-2.3.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8.8-2.3z"/></svg></span>
       <span class="cr-txt" id="comboRecNote">写了内容就会自动配一套图型 · 风格 · 主题色；也可以点右边手动配。</span>
+      <!-- 场景配方：按发布场景给整套参数（三张卡 + 画幅 + 情绪 + 画面关键词 + 标题字位），内容包在运行时目录，可不发版更新 -->
+      <button class="btn cr-btn cr-recipe" id="comboRecipeBtn" type="button" title="按公众号封面 / 小红书图文 / 视频号封面挑一套现成配方，图型、风格、配色、画幅、关键词一次填好">场景配方</button>
       <!-- 随机推荐：只跟单图走。随机挑一个主题，按主题配出合得来的三张卡，再让 AI 按素材库的真实图文信息写画面描述并拼好提示词。参考图不参与：用户要用会自己传（用户 2026-11-28） -->
       <button class="btn cr-btn cr-random" id="comboRandomBtn" type="button" title="随机挑一个主题，按它配出图型 + 风格 + 主题色，AI 按素材库的真实特征写好提示词，直接填进单图输入框；参考图不参与">随机推荐</button>
       <!-- 多图专属：把以前「空手点批量出图」的随机示例能力剥成显式按钮，放在按内容推荐前面；单图页不露这个入口 -->
@@ -2593,6 +2781,21 @@
   </div>
 </dialog>
 
+<!-- 场景配方：三个发布场景，每套配方把出图参数整套装好，不用逐项挑 -->
+<dialog id="recipeDlg">
+  <div class="inner">
+    <div class="dlg-head">
+      <h3>场景配方</h3>
+      <span class="hint" id="rpCount" style="font-size:11px;color:var(--ink-3)"></span>
+      <span class="spacer"></span>
+      <button class="btn ghost mini" id="rpClose" type="button">关闭</button>
+    </div>
+    <div class="rp-scenes" id="rpScenes"></div>
+    <div class="rp-sub" id="rpSub"></div>
+    <div class="rp-grid" id="rpGrid"></div>
+  </div>
+</dialog>
+
 <dialog id="pickerDlg" class="picker">
   <div class="inner">
     <div class="dlg-head">
@@ -2708,6 +2911,123 @@
         </div>
         <div class="plib-list" id="plibList" tabindex="-1"></div>
       </section>
+    </div>
+  </div>
+</dialog>
+
+<!-- 灵感组合：六维自由组合 + 锁定重抽 + 预设 + 四路输出，生成后可一键载入生图。
+     数据全在提示词页 IIFE 里，纯前端拼装，不碰现有系列/提示词库。 -->
+<dialog id="icDlg" class="wide ic">
+  <div class="inner">
+    <div class="dlg-head">
+      <h3>灵感组合 <span class="ic-sub">六维自由搭配，锁定喜欢的，重抽其余</span></h3>
+      <span class="spacer"></span>
+      <button class="btn ghost mini" id="icClose" type="button">关闭</button>
+    </div>
+
+    <div class="ic-bar">
+      <label class="ic-pre">预设
+        <select id="icPreset" aria-label="灵感预设"></select>
+      </label>
+      <label class="ic-ratio">画幅
+        <select id="icRatio" aria-label="画幅比例">
+          <option value="9:16">9:16 竖版</option>
+          <option value="2:3">2:3 竖版</option>
+          <option value="3:4" selected>3:4 竖版</option>
+          <option value="1:1">1:1 方形</option>
+          <option value="4:3">4:3 横版</option>
+          <option value="16:9">16:9 横版</option>
+        </select>
+      </label>
+      <label class="ic-quality">画质
+        <select id="icQuality" aria-label="画质档">
+          <option value="hd" selected>高清写实</option>
+          <option value="film">天然质感</option>
+          <option value="illustration">插画锐利</option>
+          <option value="none">不加画质词</option>
+        </select>
+      </label>
+      <label class="ic-count">一次出
+        <select id="icCount" aria-label="一次生成几条">
+          <option value="1" selected>1 条</option>
+          <option value="2">2 条</option>
+          <option value="3">3 条</option>
+          <option value="4">4 条</option>
+          <option value="6">6 条</option>
+          <option value="8">8 条</option>
+        </select>
+      </label>
+      <button class="btn ghost mini" id="icReset" type="button" title="清空锁定、恢复初始预设">重置</button>
+      <button class="btn primary mini" id="icRandom" type="button" title="只重抽没锁定的维度">🎲 重抽未锁定 / 批量生成</button>
+    </div>
+
+    <div class="ic-cards-row">
+    <div class="ic-dims" id="icDims"></div>
+
+    <div class="ic-side">
+      <button class="ic-side-ref" id="icRefOpen" type="button" title="上传参考图，本地提取颜色/明暗/构图特征，自动挑出匹配的提示词">
+        <span class="ic-side-thumb" id="icRefThumb"><span class="ic-side-ph">🖼</span></span>
+        <span class="ic-side-t">参考图控制</span>
+        <span class="ic-side-s" id="icRefSideSub">点击上传</span>
+      </button>
+    </div>
+    </div><!-- /ic-cards-row -->
+
+    <div class="ic-notes">
+      <label for="icNote">额外要求 <i>选填，写进每条提示词</i></label>
+      <textarea id="icNote" rows="2" spellcheck="false" placeholder="例如：主体要有明确的尺度参照，不要塑料质感"></textarea>
+    </div>
+
+    <div class="ic-out">
+      <div class="ic-tabs" id="icTabs">
+        <button type="button" data-tab="zh" class="on">中文完整</button>
+        <button type="button" data-tab="en">English</button>
+        <button type="button" data-tab="gpt">GPT 画质版</button>
+        <button type="button" data-tab="mj">Midjourney</button>
+        <span class="spacer"></span>
+        <span class="ic-wc" id="icWc">0 字符</span>
+      </div>
+      <pre class="ic-text" id="icText" spellcheck="false"></pre>
+      <div class="ic-checks" id="icChecks"></div>
+    </div>
+
+    <div class="ic-foot">
+      <span class="hint">锁住满意的维度，选「一次出 N 条」批量生成；画质默认高清写实，想要胶片感切「天然质感」，凑齐后一键载入工坊出图</span>
+      <span class="spacer"></span>
+      <button class="btn ghost mini" id="icCopy" type="button">复制当前</button>
+      <button class="btn ghost mini" id="icCopyAll" type="button">复制四路</button>
+      <button class="btn primary" id="icLoad" type="button">载入生图</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 参考图控制：灵感组合的二级弹窗。上传一张图，AI 看图自动拆解六维 -->
+<dialog id="icRefDlg" class="wide icr-auto">
+  <div class="inner">
+    <div class="dlg-head">
+      <h3>参考图控制 <span class="ic-sub">上传一张照片，点「提示词匹配」自动拆解六维提示词</span></h3>
+      <span class="spacer"></span>
+      <button class="btn ghost mini" id="icrClose" type="button">关闭</button>
+    </div>
+    <div class="icr-auto-body">
+      <div class="icr-drop" id="icrDrop" role="button" tabindex="0"
+           title="点击或拖入一张参考图">
+        <span class="icr-ph" id="icrPh">🖼<b>点击上传 / 拖入一张参考图</b><i>AI 会看懂人物、动作、光影、环境，自动拆成六维提示词</i></span>
+        <img id="icrPreview" alt="参考图预览" hidden>
+        <input type="file" id="icrFile" accept="image/*" hidden>
+      </div>
+      <div class="icr-auto-side">
+        <div class="icr-auto-step"><b>1</b> 上传一张你想要的参考图</div>
+        <div class="icr-auto-step"><b>2</b> 点「提示词匹配」，AI 看图识别五官、动作、光影、环境</div>
+        <div class="icr-auto-step"><b>3</b> 自动填回六维，并把这张图设为出图底图</div>
+        <button class="btn ghost mini" id="icrClear" type="button" title="清空参考图">清空</button>
+      </div>
+    </div>
+    <div class="icr-recog" id="icrRecog" hidden></div>
+    <div class="icr-foot">
+      <span class="icr-status" id="icrStatus">上传一张参考图，再点「提示词匹配」，无需手动选择维度</span>
+      <button class="btn primary mini icr-match-btn" id="icrMatch" type="button" disabled
+              title="按这张图重新匹配六维提示词">提示词匹配</button>
     </div>
   </div>
 </dialog>
@@ -2880,42 +3200,67 @@
     <div id="tabIface" hidden></div>
 
     <div id="tabPool" hidden>
-      <div class="pool-col pool-left">
-        <div class="pstate">
-          <span class="dot" id="pDot"></span>
-          <b id="pState">读取中…</b>
-          <span class="pmeta" id="pMeta"></span>
+      <!-- 当前出图走哪条路：单行状态牌（类型 + 接口名 + 地址 + 切换段钮），细节都在下方面板，不重复说 -->
+      <div class="pool-source" id="poolSource">
+        <div class="ps-main">
+          <span class="ps-label">当前出图接口</span>
+          <span class="ps-kind" id="psKind">读取中…</span>
+          <span class="ps-name" id="psName"></span>
+          <span class="ps-url" id="psUrl"></span>
           <span class="spacer"></span>
-          <button class="btn primary mini" id="pStart" type="button" hidden>启动号池</button>
-          <button class="btn ghost mini" id="pRestart" type="button" hidden>重启</button>
-          <button class="btn ghost mini" id="pStop" type="button" hidden>停止</button>
-          <button class="btn ghost mini" id="pReload" type="button">刷新</button>
-          <button class="btn primary mini" id="pUseBuiltin" type="button" hidden
-            title="把当前接口切回本机内置号池 38651，并对齐密钥、启动它。外部号池的账号与进程不受影响">↩ 切回内置池</button>
+          <div class="ps-switch" role="group" aria-label="切换出图接口类型">
+            <button type="button" class="ps-seg" id="psLocal" data-src="local">内置号池</button>
+            <button type="button" class="ps-seg" id="psThird" data-src="third">本机外部/第三方接口</button>
+          </div>
         </div>
-        <div class="prow">
-          <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-3);white-space:nowrap">
-            <input id="pAuto" type="checkbox" style="width:auto;margin:0"> 掉线自动拉起
-          </label>
-          <span class="pmeta" id="pSvcMsg"></span>
+        <!-- 引导小字收在状态牌框内第二行，不占网格格子 -->
+        <p class="ps-cfg-hint">具体API配置到<a href="javascript:void(0)" id="psCfgLink">「设置-接口配置」</a>页面进行配置</p>
+      </div>
+      <div class="pool-col pool-left">
+        <!-- 这些管理件只对内置号池有意义；外部/第三方态整块隐藏（地址状态牌已有，"用这个号池出图"在那种状态下是废话） -->
+        <div id="pManage">
+          <div class="prow">
+            <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-3);white-space:nowrap">
+              <input id="pAuto" type="checkbox" style="width:auto;margin:0"> 掉线自动拉起
+            </label>
+            <span class="pmeta" id="pSvcMsg"></span>
+          </div>
+          <div id="pWarn" class="pwarn" hidden></div>
+          <div class="pbox">
+            <div class="prow">
+              <span class="plabel">接口地址</span>
+              <code id="pBase">—</code>
+              <button class="btn ghost mini" type="button" data-copy="pBase">复制</button>
+            </div>
+            <div class="prow">
+              <span class="plabel">API Key</span>
+              <code id="pKey">—</code>
+              <button class="btn ghost mini" type="button" data-copy="pKey">复制</button>
+              <button class="btn ghost mini" type="button" id="pKeyNew">重新生成</button>
+            </div>
+            <div class="prow" style="margin-top:4px">
+              <button class="btn primary mini" type="button" id="pApply">用这个号池出图</button>
+            </div>
+            <p class="phint" id="pHome"></p>
+          </div>
         </div>
-        <div id="pWarn" class="pwarn" hidden></div>
-        <div class="pbox">
+        <!-- 内置号池密钥：固定指向工作台自带池（38651），与当前出图接口无关——
+             用 38650 / 第三方出图时也能先把内置池的 Key 备好，为切回做准备。
+             内置池态下上方管理块已显示同一把 Key，这块隐藏避免重复。 -->
+        <div id="pbKeyWrap">
+          <div class="psec"><b>内置号池（38651）密钥 · 备用</b><span class="tag" id="pbKeyTag"></span></div>
           <div class="prow">
             <span class="plabel">接口地址</span>
-            <code id="pBase">—</code>
-            <button class="btn ghost mini" type="button" data-copy="pBase">复制</button>
+            <code id="pbBase">—</code>
+            <button class="btn ghost mini" type="button" data-copy="pbBase">复制</button>
           </div>
           <div class="prow">
             <span class="plabel">API Key</span>
-            <code id="pKey">—</code>
-            <button class="btn ghost mini" type="button" data-copy="pKey">复制</button>
-            <button class="btn ghost mini" type="button" id="pKeyNew">重新生成</button>
+            <code id="pbKey">读取中…</code>
+            <button class="btn ghost mini" type="button" data-copy="pbKey">复制</button>
+            <button class="btn ghost mini" type="button" id="pbKeyNew">重新生成</button>
           </div>
-          <div class="prow" style="margin-top:4px">
-            <button class="btn primary mini" type="button" id="pApply">用这个号池出图</button>
-          </div>
-          <p class="phint" id="pHome"></p>
+          <p class="phint" id="pbKeyHint">启用内置号池出图用的是这组地址和密钥；当前走别的接口也能先备好。</p>
         </div>
         <div class="psec"><b>号池出口代理</b><span class="tag" id="pProxyTag"></span></div>
         <div class="ptip"><span>🌐</span><span>号池要连 OpenAI / ChatGPT，生图必须走代理。这里显示本机当前在用的地址，换机器会自动跟着变。</span></div>
@@ -2944,6 +3289,18 @@
         </div>
       </div>
       <div class="pool-col pool-right">
+        <!-- 在线状态 + 账号额度是一套数据（都是当前出图接口的），放在账号列表正上方 -->
+        <div class="pstate">
+          <span class="dot" id="pDot"></span>
+          <b id="pState">读取中…</b>
+          <span class="pmeta" id="pMeta"></span>
+          <span class="spacer"></span>
+          <button class="btn primary mini" id="pStart" type="button" hidden>启动号池</button>
+          <button class="btn ghost mini" id="pRestart" type="button" hidden>重启</button>
+          <button class="btn ghost mini" id="pStop" type="button" hidden>停止</button>
+          <button class="btn ghost mini" id="pReload" type="button">刷新</button>
+          <!-- 切回内置池的入口只有状态牌的「内置号池」段钮，这里不再放重复按钮 -->
+        </div>
         <div class="psec" style="align-items:center">
           <b>账号</b><span class="tag" id="pAccTag"></span>
           <span style="flex:1"></span>
@@ -3396,6 +3753,94 @@ async function comboRandom(){
   }
 }
 if ($('#comboRandomBtn')) $('#comboRandomBtn').onclick = comboRandom;
+
+/* ---------- 场景配方：按发布场景载入整套出图参数 ----------
+   内容包在运行时目录，不发版也能更新；这里只管展示和载入，不碰免费推荐链。
+   载入逻辑照 comboRandom 走：三张卡 + syncPicks，关键词进 qsKey 标记未优化，
+   备注写标题字位，画幅跟配方走。参考图全程不碰。 */
+let _recipes = null;
+let _rpScene = '';
+function rpActiveScene(){
+  const list = (_recipes && _recipes.scenes) || [];
+  return list.find(s => s.id === _rpScene) || list[0] || null;
+}
+function rpPaintScenes(){
+  const box = $('#rpScenes'); if (!box) return;
+  box.innerHTML = ((_recipes && _recipes.scenes) || []).map(s =>
+    '<button type="button" class="rp-tab' + (rpActiveScene() && s.id === rpActiveScene().id ? ' on' : '') +
+    '" data-scene="' + esc(s.id) + '">' + esc(s.name) + '</button>').join('');
+  box.querySelectorAll('[data-scene]').forEach(b=>{
+    b.onclick = ()=>{ _rpScene = b.dataset.scene; rpPaintScenes(); rpPaintCards(); };
+  });
+}
+function rpPaintCards(){
+  const grid = $('#rpGrid'); if (!grid) return;
+  const sc = rpActiveScene();
+  $('#rpSub').textContent = sc ? (sc.sub || '') : '';
+  if (!sc){ grid.innerHTML = '<div class="rp-why">配方内容包还没载入。</div>'; return; }
+  grid.innerHTML = (sc.recipes || []).map(r=>{
+    const ok = r.valid !== false;
+    const meta = esc([r.layout_id, r.style_id, r.color_id, r.ratio].filter(Boolean).join(' · '));
+    return '<div class="rp-card">' +
+      '<div class="rp-h"><b>' + esc(r.name) + '</b><span class="rp-tag">' + esc(r.tag || '') + '</span></div>' +
+      '<div class="rp-why">' + esc(r.why || '') + '</div>' +
+      '<div class="rp-kw">' + esc(r.keyword || '') + '</div>' +
+      '<div class="rp-meta">' + meta + '</div>' +
+      '<button type="button" class="btn primary mini" data-recipe="' + esc(r.id) + '"' + (ok ? '' : ' disabled') + '>' +
+      (ok ? '用这套' : '卡号缺失') + '</button></div>';
+  }).join('');
+  grid.querySelectorAll('[data-recipe]').forEach(b=>{
+    b.onclick = ()=>{ const r = (sc.recipes || []).find(x => x.id === b.dataset.recipe); if (r) rpApply(r, sc); };
+  });
+}
+async function rpOpen(){
+  const dlg = $('#recipeDlg'); if (!dlg) return;
+  if (!dlg.open) dlg.showModal();
+  $('#rpCount').textContent = '载入中…';
+  try{
+    const r = await fetch('/api/recipes', {cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    _recipes = await r.json();
+    if (!_rpScene || !((_recipes.scenes || []).find(s => s.id === _rpScene))){
+      _rpScene = ((_recipes.scenes || [])[0] || {}).id || '';
+    }
+    $('#rpCount').textContent = '共 ' + (_recipes.count || 0) + ' 套 · 点「用这套」直接填好出图表单';
+    rpPaintScenes(); rpPaintCards();
+  }catch(e){
+    $('#rpCount').textContent = '';
+    $('#rpGrid').innerHTML = '<div class="rp-why">配方载入失败：' + esc(e.message) + '</div>';
+  }
+}
+function rpApply(r, sc){
+  const L = (state.layouts || []).find(x => x.id === r.layout_id);
+  const S = (state.styles  || []).find(x => x.id === r.style_id);
+  const C = (state.colors  || []).find(x => x.id === r.color_id);
+  if (!L || !S || !C){ toast('这套配方有卡号不在当前素材库里', {type:'err', title:'场景配方'}); return; }
+  state.sel.layout = L; state.sel.style = S; state.sel.color = C;
+  state.selTouched = true; state.styleOptOut = false;
+  try{ localStorage.setItem('iw_style_last', S.id); }catch(e){}
+  syncPicks();
+
+  const ratio = $('#ratio');
+  if (ratio && Array.from(ratio.options).some(o => o.value === r.ratio)) ratio.value = r.ratio;
+  const mood = $('#mood'); if (mood) mood.value = r.mood || '';
+  const note = $('#note'); if (note) note.value = (r.note || '') + (r.why ? '（' + sc.name + ' · ' + r.name + '）' : '');
+
+  _qsRawKey = r.keyword || '';
+  _qsOptimized = false;
+  _qsFingerprint = '';
+  const box = $('#qsKey');
+  if (box){ box.value = _qsRawKey; qsFitKey(); }
+  comboNote('<span class="cr-read">' + esc(sc.name) + ' · ' + esc(r.name) + '</span>' +
+    '<i class="cr-tag">' + esc(r.tag || '') + '</i> ' +
+    esc(L.id + ' ' + L.title) + ' · ' + esc(S.ref || S.name_en || S.id) + ' · ' + esc(C.name));
+  qsStatus('配方就绪 · ' + (r.ratio || '') + ' · 可直接出图，也可先优化提示词', 'ok');
+  toast('已载入「' + sc.name + ' · ' + r.name + '」：' + (r.ratio || '') + '，关键词和标题字位都填好了',
+    {type:'ok', title:'配方已套用'});
+  const dlg = $('#recipeDlg'); if (dlg && dlg.open) dlg.close();
+}
+if ($('#comboRecipeBtn')) $('#comboRecipeBtn').onclick = rpOpen;
+if ($('#rpClose')) $('#rpClose').onclick = ()=>{ const d = $('#recipeDlg'); if (d.open) d.close(); };
 
 /* 自动推荐：手动按钮已撤（2026-11-27，单图 / 多图分组后推荐改自动）。
    进单图 / 多图分组时，选型还是启动基线（默认组合或上次会话存下来的）且那边有内容，
@@ -4457,6 +4902,15 @@ function refitItems(){
   });
 }
 
+/* 单条出图的进行中标记：拼提示词会触发 renderItems() 重建按钮，
+   靠这个持久标记让「出图中…」状态在重建后依然保持。 */
+let oneRunning = -1;
+function setOneGenBtn(i, running){
+  const b = document.querySelector('#itemList .item[data-i="' + i + '"] .it-gen');
+  if (!b) return;
+  b.disabled = running;
+  b.textContent = running ? '出图中…' : '出图';
+}
 function renderItems(){
   const box = $('#itemList'); box.innerHTML = '';
   const total = state.items.length;
@@ -4471,7 +4925,7 @@ function renderItems(){
       + '<span class="it-no"' + (/^\d{1,2}[\s.．、,，:：-]/.test((it.title || '').trim()) ? ' hidden' : '') + '>'
       + no + '</span>'
       + '<input class="it-title" placeholder="标题，如：先存后花">'
-      + '<button class="mini it-gen" type="button" title="只出这一张，先看看效果">出图</button>'
+      + '<button class="mini it-gen" type="button" title="只出这一张，先看看效果"' + (oneRunning === i ? ' disabled' : '') + '>' + (oneRunning === i ? '出图中…' : '出图') + '</button>'
       + '<button class="it-del" type="button" title="删除这条">×</button>'
       + '</div>'
       + '<textarea class="it-body" rows="2" placeholder="这张图要说什么：画面里的人或物、动作、细节，以及图里要出现的那句话"></textarea>'
@@ -4543,24 +4997,28 @@ async function runOne(i){
   if (!redoGuard()) return;
   const it = state.items[i];
   if (!it) return;
-  let prompt = (it.prompt || '').trim();
-  if (!prompt){
-    try{
-      const d = await postCompose([it]);
-      prompt = leadFor(it) + d.items[0].prompt;
-      state.items[i].prompt = prompt;
-      if (d.items[0].scene) state.items[i].scene = d.items[0].scene;
-      renderItems();
-    }catch(e){ toast('拼提示词失败：' + e.message); return; }
-  }
-  const redo = state.redo;
-  prompt = await redoPrompt(it, redo, prompt);
+  /* 点击瞬间就反馈：按钮变「出图中…」并禁用，状态栏立刻更新。
+     拼提示词是异步的，没有这一步用户点了会以为没反应。 */
+  oneRunning = i;
+  setOneGenBtn(i, true);
   const statusEl = $('#imageStatus');
   statusEl.className = 'status run';
   statusEl.textContent = '第 ' + (i + 1) + ' 张准备出图…';
-  const taskId = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const topic = (it.title || it.body || '配图').slice(0, 60);
   try{
+    let prompt = (it.prompt || '').trim();
+    if (!prompt){
+      try{
+        const d = await postCompose([it]);
+        prompt = leadFor(it) + d.items[0].prompt;
+        state.items[i].prompt = prompt;
+        if (d.items[0].scene) state.items[i].scene = d.items[0].scene;
+        renderItems();
+      }catch(e){ toast('拼提示词失败：' + e.message); return; }
+    }
+    const redo = state.redo;
+    prompt = await redoPrompt(it, redo, prompt);
+    const taskId = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const topic = (it.title || it.body || '配图').slice(0, 60);
     const {job_id} = await submitGenerate({...payload('image', topic), task_id: taskId, seq: i,
       doc_body: $('#docBody').value, title: it.title, body: it.body, prompt,
       ...(state.comicBible ? {comic_bible: state.comicBible} : {}),
@@ -4574,6 +5032,10 @@ async function runOne(i){
   }catch(e){
     statusEl.className = 'status err'; statusEl.textContent = e.message;
     toast(e.message, 'err');
+  }finally{
+    /* 成功/失败/拼词失败都复位按钮，绝不让它永久卡在「出图中…」 */
+    oneRunning = -1;
+    setOneGenBtn(i, false);
   }
 }
 
@@ -5534,15 +5996,30 @@ function pRenderList(){
     PROF.prev = PROF.sel; PROF.mode = 'create'; PROF.dirty = false; PROF.detail = null;
     pRenderList(); pRenderDetail();
   });
+  /* 打开/切换时把视图滚到当前选中的档案上，列表长了不用自己找 */
+  const on = box.querySelector('.prof-item.on');
+  if (on) on.scrollIntoView({block:'nearest'});
 }
+/* 每次打开接口配置（含缓存打开），选中落回「当前使用中」的档案：
+   上次随手点过的项不该在重开时继续顶着选中位误导。编辑中（未保存/新增）不打断。 */
+window.pFocusActive = function(){
+  if (!PROF.active || !pFind(PROF.active)) return;
+  if (PROF.mode === 'create' || PROF.dirty) return;
+  if (PROF.sel !== PROF.active){
+    PROF.sel = PROF.active; PROF.mode = 'view'; PROF.detail = null;
+    pRenderList(); pRenderDetail();
+  }
+};
 async function loadProfileList(activeId){
   try{
     const d = await (await fetch('/api/config/profiles', {cache:'no-store'})).json();
     PROF.items = d.items || [];
     PROF.active = activeId || d.active_id || null;
     $('#profCnt').textContent = '共 ' + PROF.items.length + ' 份';
-    if (PROF.mode === 'empty' && PROF.active && pFind(PROF.active)){
-      PROF.sel = PROF.active; PROF.mode = 'view';     // 首次打开默认选中当前在用的
+    /* 每次加载（首次打开 / 点刷新 / 切换接口后的回程）都把选中落回「当前使用中」：
+       上次随手点过的项不该在重新加载后继续顶着选中位误导。编辑中不打断。 */
+    if (PROF.mode !== 'create' && !PROF.dirty && PROF.active && pFind(PROF.active)){
+      PROF.sel = PROF.active; PROF.mode = 'view';
     }
     if (PROF.sel && !pFind(PROF.sel) && PROF.mode !== 'create'){
       PROF.sel = null; PROF.mode = 'empty';
@@ -6211,16 +6688,27 @@ function renderPool(d){
   const on = !!d.online;
   const sv = d.service || {};
   $('#pDot').className = 'dot' + (on ? '' : ' off');
-  $('#pState').textContent = on ? '号池在线' : (d.local ? '号池没在跑' : '当前不是本机号池');
+  // 在线行写明归属：非内置态下这里的数字是当前出图接口（如 38650）的，
+  // 不是内置号池的——不写清楚用户会以为用的是内置池的流量。
+  const stBuiltin = /:38651(\D|$)/.test(d.base_url || '');
+  $('#pState').textContent = on ? (stBuiltin ? '内置号池在线' : '当前出图接口在线') : (d.local ? '号池没在跑' : '当前不是本机号池');
+  $('#pState').title = (on && !stBuiltin)
+    ? '这一行的账号与额度都是当前出图接口的；下方「内置号池密钥」是另一套备用池（38651），两套互不相干' : '';
+  // 管理块（自动拉起/接口地址/API Key/用这个号池出图/号池目录）只在内置号池态显示：
+  // 外部号池与第三方接口下这些全是噪音——地址状态牌已有，"用这个号池出图"在那种状态下没有意义。
+  // 不能用 d.local 判断：38650 同样跑在本机回环，local 一样为 true，只认端口。
+  const manage = $('#pManage');
+  if (manage) manage.hidden = !/:38651(\D|$)/.test(d.base_url || '');
+  /* 第三方接口态：左列的号池管理（密钥/出口代理/导入账号）全部置灰——
+     这些只对本机号池有意义，第三方接口既没有这些概念也操作不了 */
+  const leftCol = document.querySelector('.pool-left');
+  if (leftCol && window.poolSourceState) leftCol.classList.toggle('disabled', window.poolSourceState(lastCfgView) === 'third');
   // 号池归本工作台管：停了就地启动，不用再去别的插件
   const canManage = !!sv.local && !!sv.manageable;
   $('#pStart').hidden = !canManage || on || !!poolBusy;
   $('#pRestart').hidden = !canManage || !sv.running || !!poolBusy;
   $('#pStop').hidden = !canManage || !sv.running || !!poolBusy;
-  // 接口不在内置池（比如改指了 38650）时给一个回程入口；已在内置池就绝不显示。
-  // 不能用 d.local 判断：38650 同样跑在本机回环，local 一样为 true，只认端口。
-  const useBuf = $('#pUseBuiltin');
-  if (useBuf) useBuf.hidden = /:38651(\D|$)/.test(d.base_url || '') || !!poolBusy;
+  // 接口不在内置池（比如改指了 38650）时，回程入口 = 状态牌「内置号池」段钮，面板里不重复放。
   // 上一步动作把按钮 disable 过，这里必须按最新状态复位，否则「启动」看得到却点不动
   ['pStart', 'pRestart', 'pStop'].forEach(id => { $('#' + id).disabled = !!poolBusy; });
   $('#pAuto').disabled = !canManage;
@@ -6262,7 +6750,9 @@ function renderPool(d){
   const list = $('#pAccList'); list.textContent = '';
   const accs = d.accounts || [];
   const left = accs.reduce((s, a)=> s + Math.max(0, a.quota || 0), 0);
-  $('#pAccTag').textContent = accs.length ? `${accs.length} 个 · 合计 ${left} 次额度` : '';
+  // 账号标题写明归属：非内置态下列表就是当前出图接口的账号
+  $('#pAccTag').textContent = accs.length
+    ? `${accs.length} 个 · 合计 ${left} 次额度${poolSourceState(lastCfgView) !== 'builtin' ? ' · 当前出图接口的' : ''}` : '';
   if (!accs.length){
     const e = document.createElement('div'); e.className = 'pacc-empty';
     e.textContent = !d.local ? '读不到账号明细。'
@@ -6278,7 +6768,158 @@ function renderPool(d){
   if (d.purged) toast(`已自动清理 ${d.purged} 个失效号`, 'ok');
 }
 
+/* 当前出图接口状态牌：一眼看清走本地号池还是第三方接口。
+   数据源是 /api/config（is_pool/provider_name/base_url），与号池自身状态（/api/pool/panel）分开：
+   号池可能在线，但当前出图走的却是第三方接口——两件事不能混。 */
+let lastCfgView = null;
+function poolSourceState(cfg){
+  /* 三态：builtin=内置号池(38651，工作台自己拉起管理)；external=本机外部号池
+     (本机其他端口的独立号池，工作台只调用不管理)；third=第三方接口。 */
+  if (!cfg) return 'unknown';
+  if (!cfg.is_pool) return 'third';
+  const m = String(cfg.base_url || '').match(/^https?:\/\/(?:127\.0\.0\.1|localhost):(\d+)/);
+  return (m && m[1] === '38651') ? 'builtin' : 'external';
+}
+
+function renderPoolSource(cfg){
+  if (!cfg) return;
+  lastCfgView = cfg;
+  const st = poolSourceState(cfg);
+  const kind = $('#psKind'), name = $('#psName'), url = $('#psUrl');
+  const KIND_TEXT = {builtin: '内置号池', external: '本机外部号池', third: '第三方接口'};
+  if (kind){
+    kind.textContent = KIND_TEXT[st] || '未知';
+    kind.classList.toggle('third', st === 'third');
+    kind.classList.toggle('ext', st === 'external');
+  }
+  if (name){
+    name.textContent = cfg.provider_name || '';
+    /* 外部号池加一句归属说明（title 悬浮可见，不占版面） */
+    name.title = (st === 'external') ? '本机独立号池：自行运行与管理，本工作台只调用' : '';
+  }
+  if (url) url.textContent = cfg.base_url || '';
+  const local = $('#psLocal'), third = $('#psThird');
+  /* 段钮是「内置 vs 非内置」二分：本机外部号池虽独立运行，但相对内置池
+     也归右段管，不亮任何一段会让人以为状态没选中。 */
+  if (local) local.classList.toggle('on', st === 'builtin');
+  if (third) third.classList.toggle('on', st !== 'builtin');
+  /* 悬浮引导：亮的说清"正在用"，没亮的说清"点了会切过去" */
+  if (local) local.title = (st === 'builtin') ? '当前正在使用的号池' : '切换到当前号池';
+  if (third) third.title = (st !== 'builtin') ? '当前正在使用的号池' : '切换到当前号池';
+  /* 第三方态左列置灰（renderPool 里也有同款，谁后到谁刷新） */
+  const leftCol = document.querySelector('.pool-left');
+  if (leftCol) leftCol.classList.toggle('disabled', st === 'third');
+}
+
+async function loadPoolSource(){
+  try{
+    const d = await (await fetch('/api/config', {cache: 'no-store'})).json();
+    renderPoolSource(d);
+  }catch(e){
+    const kind = $('#psKind'); if (kind) kind.textContent = '读取失败';
+  }
+  loadBuiltinKey();
+}
+
+/* 内置号池密钥块：数据来自 /api/pool/builtin-key（固定读 38651 自带池），
+   与 /api/pool/panel（跟随当前出图接口）彻底分开。内置池态下管理块
+   已展示同一把 Key，这里隐藏；外部 / 第三方态始终显示，Key 随时能备好。 */
+let builtinKeyBusy = false;
+async function loadBuiltinKey(){
+  const wrap = $('#pbKeyWrap'); if (!wrap) return;
+  wrap.hidden = poolSourceState(lastCfgView) === 'builtin';
+  if (wrap.hidden) return;
+  try{
+    const d = await (await fetch('/api/pool/builtin-key', {cache: 'no-store'})).json();
+    $('#pbBase').textContent = d.base_url || '—';
+    $('#pbBase').title = d.base_url || '';
+    $('#pbKey').textContent = d.api_key || '还没有 Key，点「重新生成」';
+    $('#pbKey').title = d.api_key || '';
+    $('#pbKeyTag').textContent = d.running ? '' : '内置池没在跑';
+    $('#pbKeyNew').disabled = !!builtinKeyBusy;
+    $('#pbKeyHint').textContent = d.running
+      ? '启用内置号池出图用的是这把密钥；当前走别的接口也能先备好。'
+      : '重新生成要内置池在跑；已有 Key 仍可复制。切回内置号池时会自动启动它。';
+  }catch(e){
+    $('#pbKey').textContent = '读取失败';
+    $('#pbKeyTag').textContent = '';
+  }
+}
+
+$('#pbKeyNew').onclick = async ()=>{
+  if (!confirm('给内置号池生成一把新的用户 Key？\n\n老的 Key 不会失效，正在用它的脚本不受影响。')) return;
+  const btn = $('#pbKeyNew');
+  builtinKeyBusy = true; btn.disabled = true; btn.textContent = '生成中…';
+  try{
+    const d = await poolPost('/api/pool/builtin-key', {new: true});
+    if (!d.ok){ toast(d.message || '生成失败', 'err'); return; }
+    toast('新密钥已生成，点复制拿走');
+  }catch(e){ toast('生成失败：' + e.message, 'err'); }
+  finally{
+    builtinKeyBusy = false; btn.disabled = false; btn.textContent = '重新生成';
+    loadBuiltinKey();
+  }
+};
+
+/* 状态牌切换（单行状态牌的唯一两个交互点）：
+   本机外部/第三方接口 → 打开设置弹窗的接口配置分组（在那添加/切换档案）；
+   内置号池 → 复用已有 /api/pool/use-builtin 一键切回内置池。
+   段钮按「内置 vs 非内置」二分点亮：外部号池亮右段（相对内置池它就归这边的选项）。 */
+function openIfaceSettings(){ if (window.openSettings) window.openSettings('iface'); }
+
+async function switchToBuiltin(btnEl){
+  if (poolSourceState(lastCfgView) === 'builtin'){ toast('当前已经是内置号池（38651）'); return; }
+  if (!confirm('切回内置号池（38651）出图？')) return;
+  const old = btnEl.textContent; btnEl.disabled = true; btnEl.textContent = '切换中…';
+  try{
+    const r = await fetch('/api/pool/use-builtin', {method: 'POST'});
+    const d = await r.json().catch(()=> ({}));
+    if (!r.ok) throw new Error(d.detail || d.message || ('HTTP ' + r.status));
+    if (d.config){
+      cfgFill(d.config); applyAppName(d.config.app_name);
+      /* 当前档案变了：同步弹窗的「当前使用中」，并作废接口配置页的首次缓存——
+         不作废的话，开过一次设置再看，「当前使用中」还挂在切之前的接口上 */
+      if (d.config.active_profile_id) PROF.active = d.config.active_profile_id;
+      if (window.invalidateIfaceCache) window.invalidateIfaceCache();
+      loadProfileList(PROF.active);
+    }
+    await loadPoolPanel();
+    refreshPool();
+    toast('已切回内置号池（38651）出图', 'ok');
+  }catch(e){ toast('切换失败：' + e.message, 'err'); }
+  finally{ btnEl.disabled = false; btnEl.textContent = old; }
+}
+
+let poolSourceBound = false;
+function bindPoolSource(){
+  if (poolSourceBound) return;
+  poolSourceBound = true;
+  const local = $('#psLocal'), third = $('#psThird');
+  if (third) third.onclick = async ()=>{
+    const st = poolSourceState(lastCfgView);
+    if (st === 'third'){ toast('当前已经是第三方接口'); return; }
+    if (st === 'builtin'){
+      /* 从内置池切走就顺手停掉它：用户手动停会写 STOP 标记，守护不会再拉起，
+         不白跑进程；想在接口配置里切回来时点「内置号池」段钮即可自动重启。 */
+      try{
+        third.disabled = true;
+        const r = await fetch('/api/pool/service/stop', {method: 'POST'});
+        const d = await r.json().catch(()=> ({}));
+        if (r.ok && d.ok !== false) toast('已停掉内置号池（38651）', 'ok');
+        else toast('内置号池停止失败：' + (d.message || ('HTTP ' + r.status)), 'err');
+      }catch(e){ toast('内置号池停止失败：' + e.message, 'err'); }
+      finally{ third.disabled = false; }
+      loadPoolPanel(true); refreshPool();
+    }
+    openIfaceSettings();
+  };
+  if (local) local.onclick = ()=> switchToBuiltin(local);
+  const cfgLink = $('#psCfgLink');
+  if (cfgLink) cfgLink.onclick = ()=> openIfaceSettings();
+}
+
 async function loadPoolPanel(quiet){
+  bindPoolSource();
   if (!quiet){ $('#pState').textContent = '读取中…'; $('#pMeta').textContent = ''; }
   try{
     const d = await (await fetch('/api/pool/panel', {cache: 'no-store'})).json();
@@ -6289,6 +6930,7 @@ async function loadPoolPanel(quiet){
     $('#pState').textContent = '读取失败';
     $('#pMeta').textContent = e.message || String(e);
   }
+  loadPoolSource();
 }
 
 async function poolPost(path, body){
@@ -6327,26 +6969,6 @@ document.querySelectorAll('[data-copy]').forEach(b => {
 });
 
 $('#pReload').onclick = ()=> loadPoolPanel();
-
-$('#pUseBuiltin').onclick = async ()=>{
-  const btn = $('#pUseBuiltin');
-  if (!confirm('把当前接口切回本机内置号池（38651）？\n\n会同时对好该号池的 Key 并启动它；当前外部号池（如 38650）的账号与进程不受影响。')) return;
-  const old = btn.textContent;
-  btn.disabled = true; btn.textContent = '切换中…';
-  try{
-    const r = await fetch('/api/pool/use-builtin', {method: 'POST'});
-    const d = await r.json().catch(()=> ({}));
-    if (!r.ok) throw new Error(d.detail || d.message || ('HTTP ' + r.status));
-    if (d.config){ cfgFill(d.config); applyAppName(d.config.app_name); }
-    await loadPoolPanel();
-    refreshPool();
-    toast('已切回内置号池', 'ok');
-  }catch(e){
-    toast('切换失败：' + e.message, 'err');
-  }finally{
-    btn.disabled = false; btn.textContent = old;
-  }
-};
 
 /* 号池出口代理：读 / 存 / 测，全部走后端透传，浏览器不碰 admin key。
    这一栏不写死任何地址：本机当前在用什么代理就显示什么，换机器会跟着变。 */
@@ -6625,8 +7247,8 @@ $('#pKeyNew').onclick = async ()=>{
 
 $('#pApply').onclick = async ()=>{
   if (!poolPanel || !poolPanel.api_key) return;
-  const btn = $('#pApply'); const hint = $('#pApplyHint');
-  btn.disabled = true; hint.textContent = '保存中…';
+  const btn = $('#pApply'); const hint = $('#pApplyHint'); /* hint 元素可缺省：状态牌接管了提示 */
+  btn.disabled = true; if (hint) hint.textContent = '保存中…';
   try{
     const r = await fetch('/api/config', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({base_url: poolPanel.base_url, api_key: poolPanel.api_key,
@@ -6634,12 +7256,18 @@ $('#pApply').onclick = async ()=>{
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || ('HTTP ' + r.status));
     cfgFill(d); applyAppName(d.app_name);
-    hint.textContent = '已切到这个号池';
+    if (hint) hint.textContent = '已切到这个号池';
     toast('已切到本地号池出图', 'ok');
+    /* 同步弹窗档案态 + 作废接口配置页缓存，再直接弹窗让用户看到
+       「接口配置里已经填好这把 Key、且是当前使用中」 */
+    if (d.active_profile_id) PROF.active = d.active_profile_id;
+    if (window.invalidateIfaceCache) window.invalidateIfaceCache();
     loadProfiles(d.active_profile_id);
     loadProfileList(d.active_profile_id);
     refreshPool();
-  }catch(e){ hint.textContent = ''; toast('切换失败：' + e.message, 'err'); }
+    loadPoolSource();          /* 状态牌跟着刷新：可能从第三方切回了本地号池 */
+    if (window.openSettings) window.openSettings('iface');
+  }catch(e){ if (hint) hint.textContent = ''; toast('切换失败：' + e.message, 'err'); }
   finally{ btn.disabled = false; }
 };
 
@@ -10596,6 +11224,9 @@ setInterval(refreshPool, 10000);
   const dlg = $('settingsDlg'); if (!dlg) return;
   const PANES = {ws:'setPaneWs', theme:'setPaneTheme', iface:'setPaneIface', update:'setPaneUpdate'};
   let ifaceLoaded = false;
+  /* 接口配置页只在首次打开时读一次：其他路径改了当前接口（如号池页一键切回
+     内置池）必须作废这份缓存，否则弹窗里「当前使用中」永远停在切之前的状态 */
+  window.invalidateIfaceCache = function(){ ifaceLoaded = false; };
 
   function setTab(tab){
     if (!PANES[tab]) tab = 'ws';
@@ -10641,9 +11272,13 @@ setInterval(refreshPool, 10000);
       /* 打开就先按服务端真实值填一遍。以前这里从不主动读，目录框只剩一句占位符，
          用户永远看不见图到底存哪——工作台在自己电脑上，没什么可藏的（用户 2026-11-27） */
       refreshWsPane();
-    } else if (tab === 'iface' && !ifaceLoaded && window.loadConfigPage){
-      ifaceLoaded = true;   // 接口配置只在首次打开时读一次，之后看缓存，点「刷新」才重查
-      window.loadConfigPage();
+    } else if (tab === 'iface' && window.loadConfigPage){
+      if (!ifaceLoaded){
+        ifaceLoaded = true;   // 接口配置只在首次打开时读一次，之后看缓存，点「刷新」才重查
+        window.loadConfigPage();
+      } else if (window.pFocusActive){
+        window.pFocusActive();   // 缓存打开也要把选中落回当前使用中
+      }
     }
   }
 
@@ -10678,9 +11313,9 @@ setInterval(refreshPool, 10000);
           const cs = $('setCheckState'); if (cs) cs.textContent = '检查中…';
           window.checkUpgrade();
         }
-      } else if (b.dataset.set === 'iface' && !ifaceLoaded && window.loadConfigPage){
-        ifaceLoaded = true;
-        window.loadConfigPage();
+      } else if (b.dataset.set === 'iface' && window.loadConfigPage){
+        if (!ifaceLoaded){ ifaceLoaded = true; window.loadConfigPage(); }
+        else if (window.pFocusActive) window.pFocusActive();
       } else if (b.dataset.set === 'ws'){
         refreshWsPane();
       }
@@ -10701,7 +11336,9 @@ setInterval(refreshPool, 10000);
 <template id="tplPrompt">
   <div class="pg-wrap">
     <section class="pg-card left">
-      <div class="pg-h"><h3>提示词工坊</h3></div>
+      <div class="pg-h">
+        <span class="pg-h3">提示词工坊</span>
+      </div>
       <div class="pg-lab">系列 <i>风格模板，换系列主题跟着变</i></div>
       <select id="pgSeries" class="pg-sel" aria-label="系列"></select>
       <div class="pg-lab">主题 <i id="pgFlavorHint">选一个，参数自动带出</i></div>
@@ -10730,6 +11367,7 @@ setInterval(refreshPool, 10000);
           一次出<select id="pgCount" aria-label="生成种类数"></select></label>
         <button class="btn primary" id="pgBuild" type="button">生成提示词</button>
       </div>
+      <button class="btn ic-inspire-btn" id="btnInspire" type="button" title="打开灵感组合器">💡 灵感组合 · 六维自由搭配</button>
     </section>
 
     <section class="pg-card right">
@@ -10799,6 +11437,117 @@ setInterval(refreshPool, 10000);
            genderTouched:false, count:1, items:[], busy:false, gen:false,
            out:[], pvIdx:0, jobs:[], stopping:false};
   var READY = false;
+  /* 灵感组合上传的参考图底图（人物身份照参考图，其余听提示词）。只由 window.iwSetRef 写入，
+     正常出图不会带它；灵感组合「载入生图」时设进来，generate() 提交时随每条一起带。 */
+  var IREF = {id:'', mode:'full'};
+
+  /* ================= 灵感组合（ic = inspiration combo）=================
+     参考「灵感扭蛋机」的六维自由组合，纯前端拼装，完全不碰系列 / build / 提示词库。
+     用户点「载入生图」时，把成品塞成一条 item 走原来的 render()+generate()，
+     预览、下载、停止、存起来全都自动有。 */
+  var IC_DATA = {
+    subject: {label:'画面主体', options:[
+      ['中国古典仙女','Chinese celestial maiden with authentic East Asian features'],
+      ['当代中国街头女孩','contemporary young Chinese street-fashion woman'],
+      ['清冷东方女剑客','stoic Chinese swordswoman'],
+      ['素颜中国青年女性','Chinese young woman with natural makeup-free facial detail'],
+      ['巨型仙鹤与骑乘者','majestic giant red-crowned crane carrying a human rider'],
+      ['穿素色绸衣的东方舞者','Chinese classical dancer in plain silk robe'],
+      ['银发时尚肖像女孩','Chinese fashion portrait subject with airy silver hair'],
+      ['携带古老机关图纸的旅人','traveler carrying an ancient mechanical blueprint'],
+      ['宋代山居中的抚琴者','qin musician in a Song-dynasty mountain residence'],
+      ['被花束遮住半张脸的少女','Chinese woman with half her face obscured by a bouquet'],
+      ['当代中国青年男性','contemporary young Chinese man with natural facial detail'],
+      ['素颜中国青年男性','Chinese young man with natural makeup-free facial detail'],
+      ['东方古典男性剑客','stoic Chinese male swordsman in historical costume'],
+      ['中式校服少年','Chinese teenage boy in a school uniform'] ]},
+    action: {label:'动作与关系', options:[
+      ['侧坐巨大仙鹤背部，手扶羽颈，衣带随风','seated sideways on the back of a truly enormous crane, hand gently bracing against its neck, cloth ribbons streaming in the wind'],
+      ['低机位前跨，一只鞋迫近镜头','dynamic stride toward a very low camera, one sneaker foreshortened into the foreground'],
+      ['轻俯身探向镜头，前景花束形成遮挡','leaning toward the lens, a foreground bouquet partially occluding the face'],
+      ['踏檐腾空，身体重心和衣摆受力可信','leaping from a roof eave with physically believable center of mass and trailing garment motion'],
+      ['静坐回首，目光越过镜头','sitting still and glancing back, gaze slightly beyond the lens'],
+      ['旋身带起丝袖，躯干与骨盆扭转自然','turning in a dance with flowing silk sleeves, natural torso and pelvis rotation'],
+      ['探手拨开花枝，手指解剖结构准确','parting flowering branches with anatomically accurate fingers'],
+      ['屏幕破裂瞬间跨出屏幕，双脚空间关系正确','stepping out of a shattered glass screen, coherent three-dimensional relationships of both feet'],
+      ['迎风站立于巨构阶梯，衣褶自然','standing against the wind on monumental stairs, realistic fabric folds'],
+      ['低头整理衣襟，捕捉动作中间态','adjusting a garment while looking down, candid mid-action gesture'] ]},
+    environment: {label:'空间与环境', options:[
+      ['晴空之上的巨阙与东方神话石殿','colossal Chinese mythological stone palaces under a clear bright sky'],
+      ['雨后成都旧街道与夕阳车窗','post-rain Chengdu old street seen by warm sunset through a car window'],
+      ['通透日光下的手工拼贴摄影棚','graphic-collage studio set under clean bright daylight'],
+      ['月下古院、石板地与温暖窗光','moonlit Chinese courtyard with stone paving and warm window light'],
+      ['幽蓝潮湿森林与透光花海','humid deep-blue woodland with a luminous flower field'],
+      ['宋代山水中的亭台与晨雾','pavilions in a Song-dynasty landscape with morning mist'],
+      ['旧影院、银幕反光与暖红座椅','vintage cinema with warm screen bounce light and red seats'],
+      ['巨型断裂石阶与悬空机关','colossal broken stone steps and suspended ancient mechanisms'],
+      ['积雪冬夜的便利店门外','outside a convenience store on a snowy winter evening'],
+      ['晨光湖畔、芦苇与远山','morning lakeshore with reeds and distant mountains'] ]},
+    camera: {label:'机位与构图', options:[
+      ['远景广角，人物占比小，空间有压倒性尺度','wide establishing shot; the figure remains small against overwhelming architectural scale'],
+      ['极近人像，前景花束对角切入','extreme close-up portrait with bouquet diagonally intruding in the foreground'],
+      ['低机位 24mm 广角，强前后透视','low-angle 24mm wide lens with strong foreground-background perspective'],
+      ['35mm 手持抓拍，自然微失焦','35mm handheld candid composition with subtle optical softness'],
+      ['中长焦压缩，背景雾化成层','medium-telephoto compressed perspective and receding atmospheric layers'],
+      ['侧前 35 度，完整呈现身体运动方向','three-quarter front view at 35 degrees revealing the direction of body motion'],
+      ['俯视三分之二角度，清楚呈现空间拓扑','elevated three-quarter viewpoint showing legible spatial layout'],
+      ['地面仰视，建筑垂线汇聚于天际','ground-level upward viewpoint, architectural verticals converging toward the sky'],
+      ['隔着玻璃的近景，反射形成真实层次','close framing through glass with natural layered reflections'],
+      ['侧逆光的半身人物，留有适度环境','half-body portrait in side-backlight with contextual negative space'] ]},
+    light: {label:'光线与质感', options:[
+      ['低角度金色侧逆光，空气清澈通透','low-angle golden side backlight in crystal-clear air'],
+      ['窗外冷蓝天光与室内暖黄混合','mixed cool-blue skylight and warm amber interior illumination'],
+      ['夜间 CCD 直闪，保留反光与颗粒','nighttime CCD direct-flash photography with natural reflections and grain'],
+      ['晴朗天气的通透日光，轮廓干净','clean bright sunlight with crisp edges and clear air'],
+      ['晴日柔光，皮肤保留天然色差','bright fair-weather soft light with intact natural skin color variation'],
+      ['夕阳硬侧光与真实夕阳金边','hard golden-hour sidelight with warm luminous rim light'],
+      ['花瓣透射暖光、人物面部柔反射','warm light transmitting through petals, soft reflected light on face'],
+      ['银幕主光与暖色环境反射','warm cinema-screen key light with soft secondary room reflections'],
+      ['月光底色、窗口烛光点亮衣袖','moonlight with window candlelight illuminating silk sleeves'],
+      ['通透空气下的清晰轮廓，无数码光效','crisp clean contours in clear air, no synthetic digital bloom'] ]},
+    visual: {label:'风格与色彩', options:[
+      ['东方神话电影感，暖金、朱红与象牙白','cinematic Chinese mythology with warm gold, vermilion and ivory white'],
+      ['真实胶片人像，暖奶油色调与自然肤色','photochemical film portrait with warm cream tones and natural skin hues'],
+      ['日系波普拼贴，紫罗兰、青蓝与银色','Japanese pop collage with violet, cyan-blue and silver'],
+      ['宋式留白美学，墨绿与淡绢色','Song-inspired restrained composition with ink green and pale silk'],
+      ['徐克式动态武侠气韵，但真实电影场景','kinetic Hong Kong wuxia energy grounded in real physical film-set textures'],
+      ['日常青春电影感，微颗粒、柔亮肤色','natural youth-film mood with fine grain and gentle skin luminance'],
+      ['末日遗迹写实，铁锈红与暖赭色','photoreal post-apocalyptic ruins in rust red and warm ochre'],
+      ['经典杂志封面，勃艮第红、米白与暖棕','classic editorial cover with oxblood burgundy, warm ivory and warm brown'],
+      ['深夜私人影院，黑白银盐高反差','black-and-white silver-gelatin cinema still with pronounced contrast'],
+      ['雨后电影街景，浅青、橘金与清透肤色','rainwashed film street scene with pale cyan, orange-gold and luminous clear skin'] ]}
+  };
+  var IC_KEYS = ['subject','action','environment','camera','light','visual'];
+  var IC_PRESETS = [
+    {name:'鹤背行云', values:[0,0,0,0,0,0], ratio:'3:4',
+     notes:'仙鹤体量必须明显大于人物，头颈与翼展比例真实，人物坐姿有可靠支撑。东方神话与巨阙感，不要游戏 CG、塑料羽毛或廉价粒子特效。'},
+    {name:'波普破屏', values:[1,7,2,2,2,2], ratio:'2:3',
+     notes:'真实中国女性与二维波普图形相结合；脚鞋透视夸张但人体解剖正确，碎玻璃运动方向一致，字体可留版式空间。'},
+    {name:'古院舞影', values:[5,5,3,5,8,3], ratio:'3:4',
+     notes:'一层有重量的真丝长袍，袖和裙摆受惯性牵引。真实电影摄影，通透自然，不做仙侠插画。'},
+    {name:'花束极近', values:[6,2,2,1,6,7], ratio:'3:4',
+     notes:'五官有自然毛孔、真实发丝与肤色变化；花朵在镜头前产生可信景深层次，不要塑料磨皮。'},
+    {name:'宋式巨构', values:[8,8,5,0,3,3], ratio:'9:16',
+     notes:'建筑与人体有明确尺度参照。空间远近层次由清晰的建筑尺度和明亮日光形成，避免游戏 CG 材质。'},
+    {name:'成都街拍', values:[3,4,1,3,5,9], ratio:'9:16',
+     notes:'像真实手机抓拍：略微偏移的构图、自然皮肤细节、车窗的真实眩光和玻璃污痕。'}
+  ];
+  var IC_BASE_ZH = '真实东亚人物面部比例，皮肤保留自然毛孔、细微色差和发丝；正确的手足和骨骼结构。主体尺寸关系明确，动作存在真实受力与重心，服装材质、表面反射符合光学常识。画面整体通透明亮，色彩清透饱和，空气层次分明，暗部保留细节，光线干净有方向感。避免塑料质感、过度磨皮、游戏CG渲染、无依据的多余肢体、混乱的空间结构。';
+  var IC_BASE_EN = 'Authentic East Asian facial proportions and naturally visible skin pores, fine color variation and individual flyaway hairs; anatomically correct hands, feet and joints. Explicit scale relationships, physically plausible motion and weight distribution, truthful fabric response. Clear bright rendering with crisp atmospheric depth, vivid clean color, luminous directional light and preserved shadow detail. Avoid waxy skin, aggressive retouching, video-game CGI surfaces, broken anatomy, arbitrary extra limbs or incoherent spatial geometry.';
+  /* 画质档：拼装时追加到四路输出末尾，en 路会真实影响出图。
+     默认 hd 给模型一个明确的「锐利/高细节」锚点——波普美食少女那种高清感就来自这类词，
+     灵感组合原来通篇只有解剖/材质词，没有清晰度锚点，出图容易偏软。 */
+  var IC_QUALITY = {
+    hd: {zh:'画质高清锐利，细节密度高，焦点清晰，8K 级精细度，专业摄影级真实还原。',
+         en:'sharp focus, high detail, crisp textures, 8k resolution, professional photography, lifelike clarity'},
+    film: {zh:'保留 natural film grain 天然胶片颗粒与真实质感，轻微不完美感，不做数码磨皮。',
+           en:'natural film grain, authentic texture, subtle imperfection, no digital smoothing'},
+    illustration: {zh:'边缘干净锐利，高端插画质感，色彩明快平涂，细节清晰。',
+                   en:'crisp clean edges, high-end illustration quality, vivid flat colors, sharp detail'},
+    none: {zh:'', en:''}
+  };
+  var IC = {v:{}, locks:{}, decks:{}, ratio:'3:4', notes:'', tab:'zh', preset:'', batch:[], quality:'hd'};
+  IC_KEYS.forEach(function(k){ IC.v[k] = 0; });
 
   function el(id){ return document.getElementById(id); }
   function val(id){ var e = el(id); return e ? e.value.trim() : ''; }
@@ -11615,7 +12364,15 @@ setInterval(refreshPool, 10000);
         var topic = (it.food_zh || it.food || '配图').slice(0, 60);
         var res = await submitGenerate({
           mode: 'image', topic: topic, prompt: it.prompt || '',
-          ratio: '2:3', task_id: taskId, seq: i, title: topic
+          /* 中文骨架随图存进历史：历史页推送公众号草稿时，每张图下面要贴完整中文提示词。
+             只用于展示，不影响出图；其他分组不传这两个字段。 */
+          prompt_zh: it.prompt_zh || '',
+          source: 'prompt',
+          group: (curSeries() && curSeries().name) || '',
+          ratio: '2:3', task_id: taskId, seq: i, title: topic,
+          /* 灵感组合设过参考图底图就带上，走 /v1/images/edits：身份照图、组合词管动作光影；
+             没设就是空串，后端当普通文生图，不影响原有出图。 */
+          ref_id: IREF.id || null, ref_mode: IREF.mode || 'full'
         });
         ids.push(res.job_id); topics.push(topic);
         S.jobs = ids.slice();
@@ -12703,6 +13460,625 @@ setInterval(refreshPool, 10000);
       });
   }
 
+  /* ---- 灵感组合：逻辑 ---- */
+  function icRand(n){
+    if (window.crypto && window.crypto.getRandomValues){
+      var a = new Uint32Array(1); window.crypto.getRandomValues(a); return a[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+  function icPick(k, lang, v){
+    var arr = (IC_DATA[k] && IC_DATA[k].options) || [[]];
+    var snap = v || IC.v;
+    var o = arr[snap[k]] || arr[0];
+    return lang === 'en' ? o[1] : o[0];
+  }
+  /* 洗牌牌堆：保证重抽不会连着抽到同一个，抽完一轮再洗 */
+  function icRandomOne(k){
+    var len = IC_DATA[k].options.length;
+    var d = IC.decks[k];
+    if (!Array.isArray(d) || !d.length){
+      d = [];
+      for (var i = 0; i < len; i++) d.push(i);
+      for (var j = d.length - 1; j > 0; j--){
+        var r = icRand(j + 1), t = d[j]; d[j] = d[r]; d[r] = t;
+      }
+      if (d.length > 1 && d[d.length - 1] === IC.v[k]){
+        var idx = d.findIndex(function(x){ return x !== IC.v[k]; });
+        if (idx >= 0){ var s = d[idx]; d[idx] = d[d.length - 1]; d[d.length - 1] = s; }
+      }
+    }
+    var next = d.pop(); IC.decks[k] = d; return next;
+  }
+  function icRandomize(){
+    /* 「重抽未锁定」按钮在批量数 >1 时走批量生成，否则单条重抽 */
+    markIcTouched();
+    var n = parseInt((el('icCount') || {}).value, 10) || 1;
+    if (n > 1){ icBatchGenerate(); return; }
+    IC.batch = [];
+    IC_KEYS.forEach(function(k){ if (!IC.locks[k]) IC.v[k] = icRandomOne(k); });
+    IC.preset = '';
+    if (el('icPreset')) el('icPreset').value = '';
+    icSync();
+  }
+  function icApplyPreset(name){
+    markIcTouched();
+    var p = null;
+    for (var i = 0; i < IC_PRESETS.length; i++) if (IC_PRESETS[i].name === name){ p = IC_PRESETS[i]; break; }
+    if (!p) return;
+    IC.batch = [];
+    IC_KEYS.forEach(function(k, i){ if (!IC.locks[k]) IC.v[k] = p.values[i]; });
+    IC.ratio = p.ratio; IC.notes = p.notes; IC.preset = p.name;
+    IC.decks = {};
+    icSync();
+  }
+  function icReset(){
+    markIcTouched();
+    IC.locks = {}; IC.decks = {}; IC.notes = ''; IC.tab = 'zh'; IC.batch = [];
+    IC_KEYS.forEach(function(k){ IC.v[k] = 0; });
+    icApplyPreset(IC_PRESETS[0].name);
+  }
+  function icPromptsOf(v, ratio, notes){
+    notes = (notes || '').trim();
+    var q = IC_QUALITY[IC.quality] || IC_QUALITY.hd;
+    var z = ['【画面主题】', icPick('subject','zh',v) + '；' + icPick('action','zh',v) + '。', '',
+      '【空间与镜头】', icPick('environment','zh',v) + '。' + icPick('camera','zh',v) + '。画幅 ' + ratio + '。', '',
+      '【审美与光线】', icPick('visual','zh',v) + '。' + icPick('light','zh',v) + '。', '',
+      '【质量基线】', IC_BASE_ZH];
+    if (notes) z.push('', '【额外导演要求】', notes);
+    if (q.zh) z.push('', '【画质】', q.zh);
+    var e = ['SCENE', icPick('subject','en',v) + '; ' + icPick('action','en',v) + '.', '',
+      'SETTING & CAMERA', icPick('environment','en',v) + '. ' + icPick('camera','en',v) + '. Aspect ratio ' + ratio + '.', '',
+      'ART DIRECTION & LIGHT', icPick('visual','en',v) + '. ' + icPick('light','en',v) + '.', '',
+      'QUALITY CONSTRAINTS', IC_BASE_EN];
+    if (notes) e.push('', 'ADDITIONAL DIRECTOR NOTES', notes);
+    if (q.en) e.push('', 'IMAGE QUALITY', q.en);
+    var gpt = e.join('\n') + '\n\nRender a finished, visually coherent image. Give precedence to grounded spatial scale, physical action, lighting direction and material authenticity. Do not include explanatory captions or interface mockups unless explicitly requested.';
+    var mj = [icPick('subject','en',v), icPick('action','en',v), icPick('environment','en',v),
+      icPick('camera','en',v), icPick('visual','en',v), icPick('light','en',v),
+      'natural anatomical proportions, realistic material response, detailed spatial scale, no plastic textures']
+      .join(', ') + (notes ? '. Director notes: ' + notes : '')
+      + (q.en ? ', ' + q.en : '')
+      + ' --ar ' + ratio + ' --style raw --s 125 --no deformed hands, extra limbs, plastic skin, cheap CGI';
+    return {zh: z.join('\n'), en: e.join('\n'), gpt: gpt, mj: mj};
+  }
+  function icPrompts(){
+    return icPromptsOf(IC.v, IC.ratio, IC.notes);
+  }
+  /* 批量生成：连续抽 N 组（锁定的维保持不变），每组独立拼四路，存进 IC.batch。
+     批量期间不逐张显示，右侧输出区给一个编号清单，点「载入生图」时一次铺成 N 张卡。 */
+  function icBatchGenerate(){
+    markIcTouched();
+    var n = parseInt((el('icCount') || {}).value, 10) || 1;
+    IC.batch = [];
+    /* 第一组沿用当前界面这张，之后各组只重抽未锁定的维 */
+    for (var g = 0; g < n; g++){
+      if (g > 0) IC_KEYS.forEach(function(k){ if (!IC.locks[k]) IC.v[k] = icRandomOne(k); });
+      var snap = {};
+      IC_KEYS.forEach(function(k){ snap[k] = IC.v[k]; });
+      var p = icPromptsOf(snap, IC.ratio, IC.notes);
+      IC.batch.push({v: snap, prompts: p, name: icPick('subject','zh',snap)});
+    }
+    IC.preset = '';
+    if (el('icPreset')) el('icPreset').value = '';
+    icSync();
+  }
+  function icChecks(){
+    var all = IC_KEYS.map(function(k){ return icPick(k, 'zh'); }).join(' ') + ' ' + (IC.notes || '');
+    var r = ['比例 / 尺度', '动作 / 受力', '光线方向', '材质可信', '五官 / 手足'];
+    if (/鹤|巨构|巨型|巨阙|巨大/.test(all)) r.unshift('巨物大小关系');
+    return r;
+  }
+  function icRenderOut(){
+    var batched = IC.batch && IC.batch.length > 1;
+    var txt;
+    if (batched){
+      /* 批量：按当前标签给每组挑一段，编号列清楚，点载入时整批铺开 */
+      txt = IC.batch.map(function(b, i){
+        var all = b.prompts;
+        var line = all[IC.tab] || '';
+        if (IC.tab === 'zh' || IC.tab === 'en') line = line.split('\n').slice(0, 3).join(' ');
+        return '第 ' + (i + 1) + ' 条 · ' + b.name + '\n' + line;
+      }).join('\n\n────────\n\n');
+    } else {
+      txt = icPrompts()[IC.tab] || '';
+    }
+    if (el('icText')) el('icText').textContent = txt;
+    if (el('icWc')) el('icWc').textContent = (batched ? IC.batch.length + ' 条 · ' : '') + txt.length + ' 字符';
+    if (el('icChecks')){
+      el('icChecks').innerHTML = icChecks().map(function(c){
+        return '<span>✓ ' + c + '</span>';
+      }).join('');
+    }
+    /* 批量态给「载入生图」换个明确文案，让人知道会一次进 N 张 */
+    if (el('icLoad')) el('icLoad').textContent = batched ? ('载入 ' + IC.batch.length + ' 条生图') : '载入生图';
+  }
+  /* 六维卡片首次构建，之后只更新值 / 锁定态 / 摘要，不重建 DOM */
+  function icBuildDims(){
+    var box = el('icDims'); if (!box) return;
+    box.innerHTML = IC_KEYS.map(function(k, i){
+      var opts = IC_DATA[k].options.map(function(o, j){
+        return '<option value="' + j + '">' + o[0] + '</option>';
+      }).join('');
+      return '<div class="ic-dim" data-k="' + k + '">'
+        + '<div class="ic-dim-h"><span class="ic-n">' + (i + 1) + '</span>'
+        + '<b>' + IC_DATA[k].label + '</b>'
+        + '<button type="button" class="ic-lock" title="锁住这一维，重抽时不变">锁定</button></div>'
+        + '<select aria-label="' + IC_DATA[k].label + '">' + opts + '</select>'
+        + '<small class="ic-desc"></small></div>';
+    }).join('');
+    box.querySelectorAll('.ic-dim').forEach(function(card){
+      var k = card.getAttribute('data-k');
+      var sel = card.querySelector('select');
+      sel.addEventListener('change', function(){
+        markIcTouched();
+        IC.v[k] = parseInt(sel.value, 10) || 0; IC.preset = ''; IC.batch = [];
+        if (el('icPreset')) el('icPreset').value = '';
+        IC.decks[k] = null;
+        icSync();
+      });
+      card.querySelector('.ic-lock').addEventListener('click', function(){
+        IC.locks[k] = !IC.locks[k];
+        card.classList.toggle('locked', !!IC.locks[k]);
+        var b = card.querySelector('.ic-lock');
+        b.classList.toggle('on', !!IC.locks[k]);
+        b.textContent = IC.locks[k] ? '已锁' : '锁定';
+      });
+    });
+  }
+  function icSync(){
+    var box = el('icDims');
+    if (box){
+      box.querySelectorAll('.ic-dim').forEach(function(card){
+        var k = card.getAttribute('data-k'), sel = card.querySelector('select');
+        if (sel && String(IC.v[k]) !== sel.value) sel.value = String(IC.v[k]);
+        var d = card.querySelector('.ic-desc');
+        if (d) d.textContent = icPick(k, 'en');
+        card.classList.toggle('locked', !!IC.locks[k]);
+        var b = card.querySelector('.ic-lock');
+        b.classList.toggle('on', !!IC.locks[k]);
+        b.textContent = IC.locks[k] ? '已锁' : '锁定';
+      });
+    }
+    if (el('icRatio')) el('icRatio').value = IC.ratio;
+    if (el('icQuality')) el('icQuality').value = IC.quality;
+    if (el('icNote')) el('icNote').value = IC.notes || '';
+    if (el('icPreset')) el('icPreset').value = IC.preset || '';
+    icRenderOut();
+  }
+  /* ================= 参考图控制（icRefDlg）=================
+     上传一张图 → 发给能看图的号池模型识别五官/动作/光影/环境 → 拆成六维编号。
+     图片会上传给 AI 看（这是「看懂图」的前提），同时存一份当图生图底图。
+     AI 看图失败时回退到本地颜色特征的关键词规则，不会卡死。 */
+  var ICR = {image:'', thumb:'', feature:'', refId:'', busy:false, gen:0, abort:null,
+             userTouched:false, suggestion:null, matched:false};
+  /* 用户一旦手动改过六维，迟到的 AI 识别只能当建议，绝不能回写覆盖 */
+  function markIcTouched(){ ICR.userTouched = true; }
+  /* 底部按钮：没图禁用 / 跑起来转圈 + 呼吸 / 跑完变「重新匹配」。
+     匹配全程不关弹窗，用户能继续看着六维卡片和识别结果。 */
+  function icrSyncMatchBtn(){
+    var b = el('icrMatch'); if (!b) return;
+    b.disabled = ICR.busy || !ICR.image;
+    b.classList.toggle('busy', !!ICR.busy);
+    b.textContent = ICR.busy ? '匹配中…' : (ICR.matched ? '重新匹配' : '提示词匹配');
+    b.title = ICR.busy ? '正在后台看图拆解六维，弹窗不会关闭'
+                       : '按这张图重新匹配六维提示词';
+  }
+  function icrMatch(){
+    if (!ICR.image){ say('先上传一张参考图'); return; }
+    if (ICR.busy) return;
+    /* 用户主动点匹配 = 明确授权按图重填六维，之前的手动标记作废 */
+    ICR.userTouched = false; ICR.suggestion = null;
+    icrSyncMatchBtn();
+    /* 看图拆解只用 480px 缩略图：原始高清图几 MB base64，号池传输+处理动辄 30 秒超时；
+       缩略图小一个数量级，判断五官/动作/环境/光影完全够用。 */
+    icrDecompose(ICR.thumb || ICR.image);
+  }
+  /* 本地四维度特征在兜底路径仍要用：本地数颜色 → 关键词映射到六维 */
+  var ICR_DIMS = [
+    {key:'face',  label:'脸与五官', hint:'约束五官特征，不复制姿势'},
+    {key:'pose',  label:'姿势与动作', hint:'约束关键姿态与肢体关系'},
+    {key:'style', label:'风格与光影', hint:'提取质感、色彩、用光'},
+    {key:'env',   label:'环境与空间', hint:'提取布局、建筑与环境'}
+  ];
+
+  /* 本地像素分析：把一张图压成一句话的视觉特征，纯前端、不联网。
+     取平均色相桶 + 明度 + 饱和度 + 上下明暗差，拼成 AI 能读懂的中文描述。 */
+  function icrAnalyze(file){
+    return new Promise(function(resolve, reject){
+      var fr = new FileReader();
+      fr.onerror = function(){ reject(new Error('读取图片失败')); };
+      fr.onload = function(){
+        var img = new Image();
+        img.onerror = function(){ reject(new Error('不是有效图片')); };
+        img.onload = function(){
+          try{
+            /* 缩略图单独出一份高清的：最长边 480px、JPEG 0.86。
+               特征分析仍用下面的 72px 小图（只为算颜色/明暗，不给人看）。
+               以前直接拿 72px 当缩略图，放大全是马赛克，看着很 low。 */
+            var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+            var scale = Math.min(480 / iw, 480 / ih, 1);
+            var tc = document.createElement('canvas');
+            tc.width = Math.max(1, Math.round(iw * scale));
+            tc.height = Math.max(1, Math.round(ih * scale));
+            tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+            var thumbUrl = tc.toDataURL('image/jpeg', 0.86);
+            var W = 72, H = 72;
+            var c = document.createElement('canvas'); c.width = W; c.height = H;
+            var ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, W, H);
+            var d = ctx.getImageData(0, 0, W, H).data;
+            var buckets = {gold:0, red:0, blue:0, green:0, purple:0, pink:0, neutral:0};
+            var lumSum = 0, satSum = 0, topL = 0, botL = 0, topN = 0, botN = 0, n = 0;
+            for (var y = 0; y < H; y++){
+              for (var x = 0; x < W; x++){
+                var i = (y * W + x) * 4;
+                var r = d[i], g = d[i+1], b = d[i+2];
+                var mx = Math.max(r,g,b), mn = Math.min(r,g,b), dif = mx - mn;
+                var lum = (0.299*r + 0.587*g + 0.114*b) / 255;
+                var sat = mx ? dif / mx : 0;
+                lumSum += lum; satSum += sat; n++;
+                if (y < H/2){ topL += lum; topN++; } else { botL += lum; botN++; }
+                if (sat < 0.16 || dif < 24){ buckets.neutral++; continue; }
+                var hue = 0;
+                if (mx === r) hue = 60 * (((g - b) / dif) % 6);
+                else if (mx === g) hue = 60 * ((b - r) / dif + 2);
+                else hue = 60 * ((r - g) / dif + 4);
+                if (hue < 0) hue += 360;
+                if (hue < 18 || hue >= 345) buckets.red++;
+                else if (hue < 45) buckets.gold++;
+                else if (hue < 70) buckets.gold++;
+                else if (hue < 165) buckets.green++;
+                else if (hue < 200) buckets.blue++;
+                else if (hue < 260) buckets.blue++;
+                else if (hue < 320) buckets.purple++;
+                else buckets.pink++;
+              }
+            }
+            var lum = lumSum / Math.max(1, n), sat = satSum / Math.max(1, n);
+            var top = topL / Math.max(1, topN), bot = botL / Math.max(1, botN);
+            var maxB = 'neutral', mv = 0;
+            for (var k in buckets) if (buckets[k] > mv){ mv = buckets[k]; maxB = k; }
+            var cn = {gold:'暖金', red:'朱红', blue:'冷蓝', green:'青绿', purple:'紫罗兰', pink:'粉紫', neutral:'中性'};
+            var parts = [];
+            parts.push(lum > 0.62 ? '画面明亮通透' : (lum < 0.32 ? '低照度暗调' : '柔和中等亮度'));
+            parts.push('主色偏' + cn[maxB]);
+            parts.push(sat > 0.5 ? '色彩饱和浓烈' : (sat < 0.22 ? '低饱和淡雅' : '色彩自然'));
+            if (top - bot > 0.10) parts.push('上方明显亮于下方，天光或高位主光');
+            else if (bot - top > 0.10) parts.push('下方亮于上方，地面或低位反光');
+            else parts.push('上下光线均匀');
+            resolve({url:thumbUrl, feature:parts.join('，') + '。'});
+          }catch(e){ reject(e); }
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function icrBuild(){
+    var drop = el('icrDrop'), file = el('icrFile'); if (!drop || !file) return;
+    if (drop.dataset.bound) return;
+    drop.dataset.bound = '1';
+    drop.onclick = function(){ file.click(); };
+    drop.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); file.click(); }
+    });
+    ['dragenter','dragover'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('drag'); }); });
+    ['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('drag'); }); });
+    drop.addEventListener('drop', function(e){
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) icrLoad(f);
+    });
+    file.addEventListener('change', function(e){
+      var f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (f) icrLoad(f);
+    });
+  }
+
+  /* 上传一张参考图：本地生成高清缩略图 → 展示 → 后台同时做两件事：
+     (1) 发给能看图的 AI 拆解成六维；(2) 存一份当图生图底图。全程后台，用户零选择。 */
+  function icrLoad(file){
+    if (!/^image\//.test(file.type || '')){ say('只能上传图片'); return; }
+    if (ICR.busy){ say('正在识别上一张，稍等一下'); return; }
+    ICR.userTouched = false; ICR.suggestion = null; ICR.matched = false;
+    icrSyncMatchBtn();
+    icrStatus('正在读取参考图…', 'busy');
+    readAsDataURL(file).then(function(dataUrl){
+      return shrinkForPreview(dataUrl).then(function(prev){
+        ICR.image = dataUrl; ICR.thumb = prev.url; ICR.feature = prev.feature;
+        ICR.genderImage = prev.genderImage || '';
+        var drop = el('icrDrop');
+        if (drop) drop.style.setProperty('--icr-ar', '1 / ' + Number(prev.ar || 4/3).toFixed(4));
+        var im = el('icrPreview'), ph = el('icrPh'), oldRecog = el('icrRecog');
+        if (im){ im.src = prev.url; im.hidden = false; }
+        if (ph) ph.hidden = true;
+        /* 换图 = 上一张的识别结果作废，别让旧结果挂在弹窗里误导 */
+        if (oldRecog){ oldRecog.hidden = true; oldRecog.innerHTML = ''; }
+        icrSyncSide();
+        icrStatus('图片已就绪，点右侧「提示词匹配」开始拆解六维…', '');
+        /* 存底图照旧自动做；拆六维改成用户点按钮才启动，
+           杜绝传图后后台慢慢算、算完又盖掉用户手选的老问题 */
+        icrSyncMatchBtn();
+        icrUploadRef(prev.url);
+      });
+    }).catch(function(e){ icrStatus('读取失败：' + e.message, 'err'); });
+  }
+
+  function readAsDataURL(file){
+    return new Promise(function(resolve, reject){
+      var fr = new FileReader();
+      fr.onerror = function(){ reject(new Error('读取图片失败')); };
+      fr.onload = function(){ resolve(String(fr.result || '')); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  /* 从 dataURL 生成高清缩略图（最长边 480px）+ 本地颜色特征（AI 看图的兜底用）。
+     复用 icrAnalyze 的分析逻辑：给它一个由 dataURL 构造的 File。 */
+  function shrinkForPreview(dataUrl){
+    return new Promise(function(resolve, reject){
+      var img = new Image();
+      img.onerror = function(){ reject(new Error('不是有效图片')); };
+      img.onload = function(){
+        try{
+          var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+          var scale = Math.min(480 / iw, 480 / ih, 1);
+          var tc = document.createElement('canvas');
+          tc.width = Math.max(1, Math.round(iw * scale));
+          tc.height = Math.max(1, Math.round(ih * scale));
+          tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+          /* ar 交给预览框做真实比例：3:4 就是 1/1.3333，竖图不再被裁成横条。
+             夹在 0.75~1.35，防止全景图把弹窗撑成一根长条。 */
+          var ar = Math.min(1.35, Math.max(0.75, ih / iw));
+          /* 性别判定专用图：裁中间 60% 宽、上 55% 高（人像脸多在中上部），
+             去掉周围花海/环境干扰。整图看有水花古风氛围会把男性误判成女性，
+             裁到人脸区后模型判性别准得多。 */
+          var gc = document.createElement('canvas');
+          gc.width = Math.max(1, Math.round(iw * 0.60));
+          gc.height = Math.max(1, Math.round(ih * 0.55));
+          gc.getContext('2d').drawImage(img, iw * 0.20, 0, gc.width, gc.height,
+                                        0, 0, gc.width, gc.height);
+          resolve({url: tc.toDataURL('image/jpeg', 0.86),
+                   genderImage: gc.toDataURL('image/jpeg', 0.82),
+                   dataUrl: dataUrl, feature: localColorFeature(img), ar: ar});
+        }catch(e){ reject(e); }
+      };
+      img.src = dataUrl;
+    });
+  }
+
+  /* 本地颜色/明暗特征：只作 AI 看图失败时的兜底，不再作为主路径。 */
+  function localColorFeature(img){
+    try{
+      var W = 72, H = 72, c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      var ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, W, H);
+      var d = ctx.getImageData(0, 0, W, H).data;
+      var buckets = {gold:0, red:0, blue:0, green:0, purple:0, pink:0, neutral:0};
+      var lumSum = 0, satSum = 0, n = 0;
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++){
+        var i = (y * W + x) * 4, r = d[i], g = d[i+1], b = d[i+2];
+        var mx = Math.max(r,g,b), mn = Math.min(r,g,b), dif = mx - mn;
+        lumSum += (0.299*r + 0.587*g + 0.114*b) / 255; satSum += mx ? dif / mx : 0; n++;
+        if (sat < 0.16 || dif < 24){ buckets.neutral++; continue; }
+        var hue = mx === r ? 60*(((g-b)/dif)%6) : (mx === g ? 60*((b-r)/dif+2) : 60*((r-g)/dif+4));
+        if (hue < 0) hue += 360;
+        if (hue < 18 || hue >= 345) buckets.red++;
+        else if (hue < 70) buckets.gold++;
+        else if (hue < 165) buckets.green++;
+        else if (hue < 260) buckets.blue++;
+        else if (hue < 320) buckets.purple++;
+        else buckets.pink++;
+      }
+      var lum = lumSum / Math.max(1,n), sat = satSum / Math.max(1,n);
+      var maxB = 'neutral', mv = 0;
+      for (var k in buckets) if (buckets[k] > mv){ mv = buckets[k]; maxB = k; }
+      var cn = {gold:'暖金', red:'朱红', blue:'冷蓝', green:'青绿', purple:'紫罗兰', pink:'粉紫', neutral:'中性'};
+      return (lum > 0.62 ? '画面明亮通透' : (lum < 0.32 ? '低照度暗调' : '柔和中等亮度'))
+        + '，主色偏' + cn[maxB] + (sat > 0.5 ? '，色彩饱和浓烈' : (sat < 0.22 ? '，低饱和淡雅' : '，色彩自然')) + '。';
+    }catch(e){ return ''; }
+  }
+
+  /* 让能看图的 AI 拆解六维：把整张图（含像素）发给 /api/ic/vision-decompose。
+     40 秒竞速防卡死；AI 失败回退本地关键词规则。
+     关键：这次识别有代次（ICR.gen）。用户关弹窗 / 手动改六维 / 换图 / 清空，
+     旧代次的结果一律作废，绝不在二十秒后回写覆盖用户已经接管的选择。 */
+  var IC_VISION_TIMEOUT = 60000;
+  function icrCancel(reason){
+    ICR.gen++;
+    if (ICR.abort){ try{ ICR.abort.abort(); }catch(e){} ICR.abort = null; }
+    ICR.busy = false;
+    icrSyncMatchBtn();
+    if (reason) say(reason);
+  }
+  function icrDecompose(dataUrl){
+    var myGen = ++ICR.gen;
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    ICR.abort = ctrl;
+    ICR.busy = true;
+    icrSyncMatchBtn();
+    var options = {};
+    IC_KEYS.forEach(function(k){ options[k] = IC_DATA[k].options.map(function(o){ return [o[0], o[1]]; }); });
+    var payload = {image: dataUrl, gender_image: ICR.genderImage || '',
+                   options: options, current: JSON.parse(JSON.stringify(IC.v))};
+    /* 阶段①：立即用本地颜色规则填一版，用户传图后立刻看到六维有动静，
+       绝不静默卡住像「没变化」。AI 看图要 16~30 秒，不能让用户干等。 */
+    var quick = icrLocalMatchFallback();
+    icrApplyMatches(quick);
+    icrStatus('已按颜色先给一版预览，AI 正在看图拆解六维（约需 20 秒），完成会自动更新…', 'busy');
+    showRecognition(quick, false, true, true);
+    var aiDone = false;
+    function finish(matches, fromAI){
+      if (aiDone || myGen !== ICR.gen) return;   /* 用户已接管：结果作废 */
+      aiDone = true; ICR.busy = false; ICR.abort = null;
+      ICR.matched = true; icrSyncMatchBtn();
+      var touched = !!ICR.userTouched;
+      var res = touched ? {changed:0, locked:0} : icrApplyMatches(matches);
+      if (touched) ICR.suggestion = matches;
+      var msg = touched
+        ? 'AI 已看完图，但你已手动调整，未覆盖你的选择（识别结果仅作参考）'
+        : (fromAI ? ('AI 已看图拆解完成，按参考图更新 ' + res.changed + ' 个维度')
+                  : ('AI 看图稍慢，已用基础分析先填 ' + res.changed + ' 个维度，可点「重新匹配」再试'));
+      icrStatus(msg, '');  /* 降级不是错误，别标红吓人；成功/降级都走中性色 */
+      showRecognition(matches, fromAI, false, !touched);
+      say(msg);
+      /* 正常跑完就自动收起弹窗，别让用户盯着一个已经没活的框；
+         用户中途手动接管过则留着，让人继续选六维。再点开时所有状态都在 ICR 里，效果原样保留。 */
+      if (!touched){
+        var dlg = el('icRefDlg');
+        if (dlg && dlg.open) dlg.close();
+      }
+    }
+    var timer = setTimeout(function(){ finish(icrLocalMatchFallback(), false); }, IC_VISION_TIMEOUT);
+    var init = {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)};
+    if (ctrl) init.signal = ctrl.signal;
+    fetch('/api/ic/vision-decompose', init)
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (d && d.ok && d.matches && d.gender_fixed){
+          ICR.genderFix = d.gender_fixed;
+          var gf = d.gender_fixed;
+          say('性别已校正：' + (gf.gender === 'male' ? '男' : '女') + '性主体，已把「' + gf.from + '」换成「' + gf.to + '」');
+        }
+        finish((d && d.ok && d.matches) ? d.matches : icrLocalMatchFallback(), !!(d && d.ok && d.matches));
+      })
+      .catch(function(){ if (myGen === ICR.gen) finish(icrLocalMatchFallback(), false); })
+      .finally(function(){ clearTimeout(timer); });
+  }
+
+  /* 把参考图静默存到服务器拿 ref_id（图生图底图），载入生图时保身份、改画面。 */
+  function icrUploadRef(dataUrl){
+    fetch('/api/ref', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({data: dataUrl, name: '参考图.png'})})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){ if (d && d.id) ICR.refId = d.id; })
+      .catch(function(){});
+  }
+
+  /* 在弹窗里展示「AI 看懂了什么」，让用户放心它真识别了而不是乱选。 */
+  function showRecognition(matches, fromAI, preview, applied){
+    var box = el('icrRecog'); if (!box) return;
+    var parts = [];
+    IC_KEYS.forEach(function(k){
+      if (matches[k] != null && IC_DATA[k] && IC_DATA[k].options[matches[k]]){
+        parts.push('<span><b>' + IC_DATA[k].label + '</b>：' + IC_DATA[k].options[matches[k]][0] + '</span>');
+      }
+    });
+    var head = preview ? '快速预览（AI 正在拆解六维…）'
+      : (fromAI ? 'AI 看图识别结果' : '本地识别结果');
+    var foot = applied === false
+      ? '（你已手动调整，本次识别未覆盖，仅作参考）'
+      : '（已填回六维，可直接在灵感组合里改）';
+    box.innerHTML = '<span class="icr-recog-h">' + head + foot + '</span>' + parts.join(' · ');
+    box.hidden = false;
+  }
+
+  /* 把参考图状态同步到灵感组合弹窗右侧的竖栏入口：
+     有图就显示最后一张缩略图 + 「N 张已就绪」，没图就回到上传占位。 */
+  function icrSyncSide(){
+    var thumb = el('icRefThumb'), sub = el('icRefSideSub');
+    if (thumb) thumb.innerHTML = ICR.thumb
+      ? '<img src="' + ICR.thumb + '" alt="参考图">'
+      : '<span class="ic-side-ph">🖼</span>';
+    if (sub) sub.textContent = ICR.thumb ? '1 张已就绪' : '点击上传';
+  }
+
+  function icrStatus(txt, cls){
+    var s = el('icrStatus'); if (!s) return;
+    s.textContent = txt; s.className = 'icr-status' + (cls ? ' ' + cls : '');
+  }
+
+  /* 本地兜底：AI 看图通道失败时，按本地数出的颜色/明暗特征给候选打分。
+     只用颜色能区分的维度（光线/风格），其余维度保留当前值不硬改。 */
+  function icrLocalMatchFallback(){
+    var KW = {
+      gold:['暖金','金','朱红','象牙','暖'], red:['朱红','红','勃艮第','锈红'],
+      blue:['冷蓝','青蓝','蓝','紫罗兰'], green:['墨绿','青绿','绿'], purple:['紫罗兰','紫'],
+      pink:['粉','粉紫'], neutral:['黑白','银盐','中性','素色'],
+      bright:['明亮','通透','晴朗','清晰','日光','晨光'], dark:['夜','月光','暗调','低照度','烛光']
+    };
+    var q = ICR.feature || '';
+    function hit(text, words){
+      for (var i = 0; i < words.length; i++) if (text.indexOf(words[i]) >= 0) return true;
+      return false;
+    }
+    function score(text){
+      var s = 0;
+      for (var k in KW) if (hit(q, KW[k]) && hit(text, KW[k])) s++;
+      return s;
+    }
+    function pickKey(key){
+      var arr = IC_DATA[key].options, best = -1, bs = 0;
+      arr.forEach(function(o, i){ var sc = score(o[0]); if (sc > bs){ bs = sc; best = i; } });
+      return best;
+    }
+    var keys = {};
+    ['light','visual'].forEach(function(k){ var pk = pickKey(k); if (pk >= 0) keys[k] = pk; });
+    return keys;
+  }
+
+  function icrApplyMatches(matches, note){
+    var changed = 0, locked = 0;
+    for (var k in matches){
+      if (IC.locks[k]){ locked++; continue; }
+      if (IC_KEYS.indexOf(k) < 0) continue;
+      IC.v[k] = matches[k]; changed++;
+    }
+    IC.batch = []; IC.preset = '';
+    if (el('icPreset')) el('icPreset').value = '';
+    IC.decks = {};
+    icSync();
+    return {changed:changed, locked:locked};
+  }
+
+  function openICRef(){
+    var dlg = el('icRefDlg'); if (!dlg) return;
+    icrBuild();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function openIC(){
+    var dlg = el('icDlg'); if (!dlg) return;
+    if (!dlg.open){
+      icBuildDims();
+      /* 首次打开套用第一个预设，六维和输出立刻有内容，不留空白页 */
+      if (!IC.inited){ IC.inited = true; icApplyPreset(IC_PRESETS[0].name); }
+      else icSync();
+      dlg.showModal();
+    }
+  }
+  function icLoadToStudio(){
+    var dlg = el('icDlg'); if (dlg && dlg.open) dlg.close();
+    /* 有参考图底图就设进提示工坊：载入后点「生成图片」走 /v1/images/edits，
+       人物身份照参考图，动作环境光影风格听六维组合词。没传图就不设。 */
+    if (typeof window.iwSetRef === 'function'){
+      if (ICR.refId) window.iwSetRef(ICR.refId, 'full');
+      else window.iwClearRef();
+    }
+    var batched = IC.batch && IC.batch.length > 1;
+    if (batched){
+      /* 整批一次铺开，跟「一次生成 N 条」长得一样：每条独立可改、可一起出图。
+         载入后清掉批量态，避免下次点「重抽未锁定」还停在批量上。 */
+      var rows = IC.batch.map(function(b, i){
+        return {name:'灵感组合 · ' + b.name, food_zh: b.name, food: b.name,
+          prompt: b.prompts.en, prompt_zh: b.prompts.zh, seq: i, colors: [],
+          shot: S.shot, tone: S.tone, size: IC.ratio, lib: true, open: true, ref: null};
+      });
+      IC.batch = [];
+      render(rows, '灵感组合已载入 ' + rows.length + ' 条 · 点「生成图片（' + rows.length + ' 张）」一次出完');
+      say('已载入 ' + rows.length + ' 条' + (ICR.refId ? '，出图会照着你的参考图画' : '') + '，点「生成图片」');
+      return;
+    }
+    var all = icPrompts();
+    render([{name:'灵感组合 · ' + icPick('subject','zh'),
+      food_zh: icPick('subject','zh'), food: icPick('subject','zh'),
+      prompt: all.en, prompt_zh: all.zh, seq: 0, colors: [],
+      shot: S.shot, tone: S.tone, size: IC.ratio, lib: true, ref: null}],
+      '灵感组合已载入 · 点「生成图片」出图');
+    say(ICR.refId ? '已载入灵感组合，人物身份照参考图，动作光影按组合词出'
+                  : '已载入灵感组合，改完再点「生成图片」');
+  }
+
   function bind(){
     /* 预告条溢出时把纵向滚轮借给横滚，不然滚一下就带着整页跑，永远看不到第 8 个 */
     var planBox = el('pgPlan');
@@ -12745,6 +14121,87 @@ setInterval(refreshPool, 10000);
       }
     };
     el('pgBuild').onclick = build;
+
+    /* ---- 灵感组合 ---- */
+    if (el('btnInspire')) el('btnInspire').onclick = openIC;
+    if (el('icClose')) el('icClose').onclick = function(){ var d = el('icDlg'); if (d && d.open) d.close(); };
+    /* 参考图控制二级弹窗 */
+    if (el('icRefOpen')) el('icRefOpen').onclick = openICRef;
+    if (el('icrClose')) el('icrClose').onclick = function(){ var d = el('icRefDlg'); if (d && d.open) d.close(); };
+    /* 提示词匹配：手动触发，按钮自转圈，弹窗全程不关 */
+    if (el('icrMatch')) el('icrMatch').onclick = icrMatch;
+    icrSyncMatchBtn();
+    /* 用户关掉弹窗去手动选六维 = 明确接管：立刻取消还在跑的看图任务 */
+    var refDlg = el('icRefDlg');
+    if (refDlg) refDlg.addEventListener('close', function(){
+      if (ICR.busy) icrCancel('已关闭参考图弹窗，识别已取消；你手动选的六维不会被覆盖');
+    });
+    if (el('icrClear')) el('icrClear').onclick = function(){
+      icrCancel();
+      ICR.image = ''; ICR.thumb = ''; ICR.feature = ''; ICR.refId = ''; ICR.genderImage = ''; ICR.busy = false;
+      ICR.userTouched = false; ICR.suggestion = null; ICR.matched = false;
+      icrSyncMatchBtn();
+      if (typeof window.iwClearRef === 'function') window.iwClearRef();
+      var drop = el('icrDrop');
+      if (drop) drop.style.removeProperty('--icr-ar');
+      var im = el('icrPreview'), ph = el('icrPh'), recog = el('icrRecog');
+      if (im){ im.hidden = true; im.src = ''; }
+      if (ph) ph.hidden = false;
+      if (recog){ recog.hidden = true; recog.innerHTML = ''; }
+      icrStatus('已清空参考图', '');
+      icrSyncSide();
+    };
+    if (el('icRandom')) el('icRandom').onclick = icRandomize;
+    /* 数量下拉只在「已经是批量态」时即时按新数量重抽；否则等用户点重抽按钮 */
+    if (el('icCount')) el('icCount').onchange = function(){
+      if (IC.batch && IC.batch.length > 1) icBatchGenerate();
+    };
+    if (el('icReset')) el('icReset').onclick = icReset;
+    if (el('icLoad')) el('icLoad').onclick = icLoadToStudio;
+    if (el('icPreset')){
+      IC_PRESETS.forEach(function(p){
+        var o = document.createElement('option'); o.value = p.name; o.textContent = p.name;
+        el('icPreset').appendChild(o);
+      });
+      var blank = document.createElement('option'); blank.value = ''; blank.textContent = '自定义 / 随机';
+      el('icPreset').insertBefore(blank, el('icPreset').firstChild);
+      el('icPreset').value = '';
+      el('icPreset').onchange = function(){ if (el('icPreset').value) icApplyPreset(el('icPreset').value); };
+    }
+    if (el('icRatio')) el('icRatio').onchange = function(){
+      IC.ratio = el('icRatio').value; IC.preset = ''; IC.batch = [];
+      if (el('icPreset')) el('icPreset').value = '';
+      icRenderOut();
+    };
+    if (el('icNote')) el('icNote').oninput = function(){
+      IC.notes = el('icNote').value; IC.preset = ''; IC.batch = [];
+      if (el('icPreset')) el('icPreset').value = '';
+      icRenderOut();
+    };
+    if (el('icQuality')) el('icQuality').onchange = function(){
+      IC.quality = el('icQuality').value;
+      if (IC.batch && IC.batch.length > 1){
+        /* 批量态：画质词按新档整批重拼（维度快照不变，只换画质收尾） */
+        IC.batch.forEach(function(b){ b.prompts = icPromptsOf(b.v, IC.ratio, IC.notes); });
+      }
+      icRenderOut();
+    };
+    if (el('icTabs')){
+      el('icTabs').querySelectorAll('[data-tab]').forEach(function(b){
+        b.onclick = function(){
+          IC.tab = b.getAttribute('data-tab');
+          el('icTabs').querySelectorAll('[data-tab]').forEach(function(x){ x.classList.toggle('on', x === b); });
+          icRenderOut();
+        };
+      });
+    }
+    if (el('icCopy')) el('icCopy').onclick = function(){ copy(icPrompts()[IC.tab], '已复制' + (IC.tab === 'zh' ? '中文' : IC.tab.toUpperCase())); };
+    if (el('icCopyAll')) el('icCopyAll').onclick = function(){
+      var a = icPrompts();
+      copy([['中文完整',a.zh],['English',a.en],['GPT 画质版',a.gpt],['Midjourney',a.mj]]
+        .map(function(x){ return '===== ' + x[0] + ' =====\n' + x[1]; }).join('\n\n'), '四路提示词已复制');
+    };
+
     /* 左侧六个参数 + 中文骨架随手改就存，刷新后连手改的值一起回来 */
     ['pgFood','pgTitle','pgColors','pgHair','pgHairpins','pgPhones'].forEach(function(id){
       var e = el(id); if (e) e.addEventListener('input', savePromptSoon);
@@ -12886,6 +14343,14 @@ setInterval(refreshPool, 10000);
   window.iwPromptReset = resetPage;
   window.iwPromptStop = stopPage;
   window.iwPromptSync = syncStopBtn;
+  /* 灵感组合 → 本页的参考图底图桥：只设 id/mode，不动多图页的 state。
+     generate() 提交时把 IREF 带进 /api/generate，走图生图保身份、改画面。 */
+  window.iwSetRef = function(id, mode){
+    IREF.id = String(id || '').trim();
+    IREF.mode = (mode === 'style') ? 'style' : 'full';
+    return true;
+  };
+  window.iwClearRef = function(){ IREF.id = ''; IREF.mode = 'full'; };
 
   /* 直接带着 #prompt 分组打开时，导航比这段脚本先跑完，这里补一次挂载 */
   if (window.currentNav === 'prompt') window.iwPromptInit();

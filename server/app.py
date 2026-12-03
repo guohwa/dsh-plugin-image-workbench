@@ -41,6 +41,7 @@ import pool_admin
 import pool_service
 import prompt_lib
 import prompt_studio
+import recipes as recipes_mod
 import recommend as recommend_mod
 from starlette.concurrency import run_in_threadpool
 from drafts import Drafts
@@ -425,6 +426,12 @@ class GenRequest(BaseModel):
     # 文字不交给生图模型画，避免中文字形和位置不可控。
     novel_overlay: bool = False
     overlay_text: str | None = Field(default=None, max_length=1200)
+    # 中文骨架：提示词页出图时顺带存进历史，供公众号草稿在每张图下写一句说明。
+    # 只用于展示，不参与出图提示词；其他入口不传就是空串。
+    prompt_zh: str | None = Field(default=None, max_length=4000)
+    # 来源标记：历史页推送时只给「提示词页」出的图配开场白和完整提示词，
+    # 单图 / 多图 / 文案的图一律走原来的正文逻辑，不受影响。
+    source: str | None = Field(default=None, max_length=24)
 
 
 class ZipRequest(BaseModel):
@@ -489,6 +496,12 @@ class RecommendRequest(BaseModel):
     avoid_layout: list[str] = Field(default_factory=list)
     avoid_style: list[str] = Field(default_factory=list)
     avoid_color: list[str] = Field(default_factory=list)
+
+
+class RecipeImportBody(BaseModel):
+    # 导入外部内容包：以后加配方只换这个文件，不用发版
+    version: int | None = None
+    scenes: list[dict] = Field(default_factory=list)
 
 
 class ComicStoryboardRequest(BaseModel):
@@ -1329,6 +1342,40 @@ async def api_prompt_catalog():
     return JSONResponse(prompt_studio.catalog())
 
 
+@app.get("/api/recipes")
+async def api_recipes():
+    """场景配方目录：按发布场景给成套参数，卡号不在库里的会标出来。"""
+    try:
+        return JSONResponse(recipes_mod.load())
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
+
+
+@app.post("/api/recipes/reload")
+async def api_recipes_reload():
+    """内容包被外部更新后热加载，不用重启后端。"""
+    try:
+        return JSONResponse({"ok": True, **recipes_mod.reload()})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
+
+
+@app.post("/api/recipes/import")
+async def api_recipes_import(body: RecipeImportBody):
+    """导入新配方包。校验不过不写盘，现有内容不动。"""
+    res = recipes_mod.import_data(body.model_dump())
+    return JSONResponse(res, status_code=200 if res.get("ok") else 400)
+
+
+@app.post("/api/recipes/reset")
+async def api_recipes_reset():
+    """内容包写坏时恢复内置配方。"""
+    try:
+        return JSONResponse({"ok": True, **recipes_mod.reset_seed()})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
+
+
 @app.post("/api/prompt/build")
 async def api_prompt_build(body: PromptBuildBody):
     """按口味拼中英提示词。纯字符串组装，不联网、不占用号池。"""
@@ -1387,6 +1434,322 @@ class LibGroupBody(BaseModel):
 
 class LibCopyBody(BaseModel):
     series: str = ""
+
+
+# ---------- 灵感组合 · 参考图自动匹配 ----------
+# 截图里「参考图控制」四个维度各自约束一类视觉要素：脸五官管主体、姿势管动作、
+# 风格光影管色彩+光线、环境空间管场景+机位。权重由前端传来，AI 只负责在候选里挑编号。
+class IcRefMatchBody(BaseModel):
+    dims: list[dict] = Field(default_factory=list)      # [{key,label,enabled,weight,feature}]
+    options: dict = Field(default_factory=dict)        # {六维key: [[zh,en], ...]}
+    current: dict = Field(default_factory=dict)        # {六维key: 当前index}
+    scope: str = "all"                                 # all=全局综合约束（默认，一张图影响六维）/ split=多维分割约束
+
+
+class IcVisionBody(BaseModel):
+    image: str = Field(min_length=1)                   # 参考图 data URI 或纯 base64
+    gender_image: str = ''                             # 人脸特写 data URI，专门判性别（避免花海氛围带偏）
+    options: dict = Field(default_factory=dict)        # {六维key: [[zh,en], ...]}
+    current: dict = Field(default_factory=dict)        # {六维key: 当前index}
+
+
+_IC_REF_MAP = {
+    "face":  ["subject"],
+    "pose":  ["action"],
+    "style": ["visual", "light"],
+    "env":   ["environment", "camera"],
+}
+_IC_DIM_LABEL = {
+    "subject": "画面主体", "action": "动作与关系", "environment": "空间与环境",
+    "camera": "机位与构图", "light": "光线与质感", "visual": "风格与色彩",
+}
+
+
+def _ic_match_prompt(active, targets, options, current, scope="split"):
+    """把参考特征 + 候选拼成给文本 AI 的挑选题，要求只回 JSON 编号。
+
+    scope=split 时每维只喂映射到它的特征；scope=all 时把全部特征喂给每一维，
+    让参考图整体气质综合影响六维（对应弹窗「作用范围」下拉）。
+    """
+    L = [
+        "你在帮用户把参考图里看到的视觉特征，翻译成一组图片提示词选择。",
+        "每个维度有若干候选，请挑一个最匹配参考特征的候选编号。",
+        "",
+        "硬性要求：",
+        "- 只输出一个 JSON 对象，例如 " + '{"subject": 3, "light": 0}' + "，不要解释，不要代码块，不要任何多余文字。",
+        "- key 只能从下面「要挑选的维度」里取，value 是从 0 开始的候选编号。",
+        "- 列出的维度一个都不能少，也不要输出没列出的维度。",
+        "- 参考特征带权重（0-100），权重越高越要优先满足；每条特征都要尽量体现到相关维度。",
+        "- 挑语义最贴近的候选，不要随机挑；特征没提到的维度按当前选择保留。",
+        "",
+        "要挑选的维度：",
+    ]
+    for k in targets:
+        L.append("")
+        L.append("[%s] %s（当前第 %s 项）" % (k, _IC_DIM_LABEL.get(k, k), current.get(k, 0)))
+        feels = []
+        for d in active:
+            mapped = _IC_REF_MAP.get(str(d.get("key")), [])
+            if scope == "all" or k in mapped:
+                feat = str(d.get("feature") or "").strip()
+                if feat:
+                    feels.append("%s，权重%s：%s" % (
+                        str(d.get("label") or d.get("key")), d.get("weight"), feat))
+        if feels:
+            L.append("参考特征：")
+            for f in feels:
+                L.append("  - " + f)
+        L.append("候选：")
+        for i, it in enumerate(options.get(k) or []):
+            zh = it[0] if isinstance(it, (list, tuple)) and it else str(it)
+            L.append("  %d %s" % (i, zh))
+    return "\n".join(L)
+
+
+_IC_GENDER_FEM = ('仙女', '女孩', '少女', '女性', '女', 'woman', 'girl', 'maiden', 'female')
+_IC_GENDER_MAL = ('男性', '男生', '少年', '男', 'boy', 'man', 'male', 'gentleman')
+
+
+def _ic_cand_gender(text):
+    """从候选中文名判断主体性别：female / male / neutral。女词先判，避免 woman 里的 man 误伤。"""
+    s = str(text or '').lower()
+    if any(w in s for w in _IC_GENDER_FEM):
+        return 'female'
+    if any(w in s for w in _IC_GENDER_MAL):
+        return 'male'
+    return 'neutral'
+
+
+def _ic_strip_gender(text):
+    """去掉性别词，用来在异性候选里找语义最贴近的一项。"""
+    s = str(text or '')
+    for w in ('仙女', '女孩', '少女', '女性', '男性', '男生', '少年',
+              '女', '男', 'woman', 'girl', 'maiden', 'female',
+              'boy', 'man', 'male', 'gentleman'):
+        s = s.replace(w, '')
+    return s.strip()
+
+
+def _ic_enforce_gender(matches, options, gender):
+    """AI 判了性别却把 subject 挑成相反性别时，硬纠正到同性别里语义最贴近的一项。
+
+    「相对匹配就行，但男性绝不能匹配成女性」——所以只保证性别对，具体挑哪个同性项用
+    去掉性别词后的字符串相似度来选，挑不出就退回该性别第一个候选。gender 为空/无人物不干预。
+    """
+    if gender not in ('male', 'female') or not matches:
+        return matches, None
+    opts = options.get('subject') or []
+    idx = matches.get('subject')
+    if idx is None or not (0 <= idx < len(opts)):
+        return matches, None
+    cur = opts[idx]
+    cur_zh = cur[0] if isinstance(cur, (list, tuple)) and cur else str(cur)
+    if _ic_cand_gender(cur_zh) == gender:
+        return matches, None
+    import difflib
+    same = []
+    for i, it in enumerate(opts):
+        zh = it[0] if isinstance(it, (list, tuple)) and it else str(it)
+        if _ic_cand_gender(zh) == gender:
+            same.append(i)
+    if not same:
+        return matches, None
+    base = _ic_strip_gender(cur_zh)
+    best = max(same, key=lambda i: difflib.SequenceMatcher(
+        None, base,
+        _ic_strip_gender(opts[i][0] if isinstance(opts[i], (list, tuple)) and opts[i] else str(opts[i]))
+    ).ratio())
+    out = dict(matches)
+    out['subject'] = best
+    to_zh = opts[best][0] if isinstance(opts[best], (list, tuple)) and opts[best] else str(opts[best])
+    return out, {'from': cur_zh, 'to': to_zh, 'gender': gender}
+
+
+def _ic_gender_of(raw):
+    """从 AI 回文里单独抠 gender（male/female/none），坏了就返回空串。"""
+    s = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", str(raw or "").strip())
+    m = re.search(r"\{[\s\S]*\}", s)
+    g = ''
+    if m:
+        try:
+            obj = json.loads(m.group(0))
+            if isinstance(obj, dict):
+                g = str(obj.get('gender') or '').strip().lower()
+        except Exception:
+            pass
+    if g not in ('male', 'female', 'none'):
+        mm = re.search(r'["\']?gender["\']?\s*[:：]\s*["\']?(male|female|none)["\']?', s, re.I)
+        g = mm.group(1).lower() if mm else ''
+    return g if g in ('male', 'female', 'none') else ''
+
+
+def _ic_parse_matches(raw, allowed, sizes):
+    """从 AI 回文里抠 JSON 对象，只收合法 key / 范围内编号，脏输出一律丢掉。"""
+    s = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", str(raw or "").strip())
+    m = re.search(r"\{[\s\S]*\}", s)
+    if not m:
+        return {}
+    try:
+        obj = json.loads(m.group(0))
+    except Exception:
+        return {}
+    if not isinstance(obj, dict):
+        return {}
+    out = {}
+    for k, v in obj.items():
+        k = str(k).strip()
+        if k not in allowed:
+            continue
+        try:
+            idx = int(v)
+        except (TypeError, ValueError):
+            continue
+        if 0 <= idx < sizes.get(k, 0):
+            out[k] = idx
+    return out
+
+
+@app.post("/api/ic/match")
+async def api_ic_match(body: IcRefMatchBody):
+    """参考图四维特征 → 文本 AI 在灵感组合六维候选里挑最匹配项。
+
+    图片不上传：前端本地 canvas 提取颜色/明暗/构图等文字特征，这里只收文字。
+    号池没配 Key 或 AI 返回不可解析时回 ok:false，前端用本地规则兜底。
+    """
+    dims = [d for d in (body.dims or []) if isinstance(d, dict)]
+    active = [d for d in dims
+              if d.get("enabled") and float(d.get("weight") or 0) > 0]
+    if not active:
+        return JSONResponse({"ok": True, "matches": {}, "skipped": True})
+    scope = body.scope if body.scope in ("split", "all") else "all"
+    targets = []
+    if scope == "all":
+        targets = list(_IC_DIM_LABEL.keys())
+    else:
+        for d in active:
+            for k in _IC_REF_MAP.get(str(d.get("key")), []):
+                if k not in targets:
+                    targets.append(k)
+    options, current = body.options or {}, body.current or {}
+    sizes = {k: len(options.get(k) or []) for k in targets}
+    if not any(sizes.values()):
+        return JSONResponse({"ok": False, "error": "没有可用的候选选项"})
+    prompt = _ic_match_prompt(active, targets, options, current, scope)
+    try:
+        raw = await asyncio.wait_for(
+            pool_mod.chat_once(prompt, max_tokens=240, temperature=0.2, timeout=12),
+            timeout=13)
+        matches = _ic_parse_matches(raw, set(targets), sizes)
+        if not matches:
+            return JSONResponse({"ok": False, "error": "AI 返回无法解析",
+                                 "raw": str(raw)[:200]})
+        return JSONResponse({"ok": True, "matches": matches})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": f"{type(e).__name__}: {e}"})
+
+
+async def _ic_detect_gender(image_data_uri, options=None):
+    """用人脸特写单独判性别。两个坑都要避：
+    ① 整图有花海/古风氛围会把男性带偏成女性 → 用裁出来的特写图；
+    ② 极简『只判性别』提示词会被模型安全策略拒答（『无法仅凭面部判断生理性别』）
+       → 套用带 subject 候选的完整拆解提示词，让模型在『挑候选』语境下顺带给出 gender。
+    失败返回空串，不干预主结果。
+    """
+    raw = (image_data_uri or '').strip()
+    if not raw:
+        return ''
+    mime, b64 = 'image/jpeg', raw
+    if raw.startswith('data:'):
+        head, _, rest = raw.partition(',')
+        mime = (head[5:] or 'image/jpeg').split(';')[0]
+        b64 = rest
+    prompt = _ic_vision_prompt(options or {}, {}, gender_hint='')
+    try:
+        r = await asyncio.wait_for(
+            pool_mod.chat_vision(prompt, b64, mime=mime, max_tokens=120, timeout=30),
+            timeout=33)
+        return _ic_gender_of(r)
+    except Exception:
+        return ''
+
+
+def _ic_vision_prompt(options, current, gender_hint=''):
+    """构造看图拆解提示词：让模型真的看图，从六维候选里各挑一个最贴合的编号。
+    gender_hint 是人脸特写单独判出的可信性别，作为硬性前置写进提示词防带偏。"""
+    L = [
+        "你在帮用户把一张参考图翻译成一组图片提示词选择。",
+    ]
+    if gender_hint in ('male', 'female'):
+        L.append("已确认：图中人物是" + ('男性' if gender_hint == 'male' else '女性')
+                 + "。gender 字段必须填 " + ('male' if gender_hint == 'male' else 'female')
+                 + "，subject 只能从对应性别的候选里挑，绝不能挑反。")
+    L += [
+        "请仔细看这张图：人物性别年龄与五官妆容、穿着、姿势动作、所处环境场景、光线色调、整体风格。",
+        "先判断人物性别：男性照片必须在候选里挑男性项，女性照片挑女性项，性别绝对不能挑反。",
+        "每个维度从候选里挑一个最贴合这张图的编号（从 0 开始）。",
+        "",
+        "硬性要求：",
+        "- 只输出一个 JSON 对象，例如 " + '{"gender": "male", "subject": 11, "action": 1}' + "，不要解释，不要代码块，不要任何多余文字。",
+        "- 必须额外输出一个 gender 字段：图中主要人物是男性就填 male，女性就填 female，没有清晰人物填 none。",
+        "- 六个维度一个都不能少，key 只能用下面列出的六个，再加一个 gender。",
+        "- 人物性别优先于画面氛围，不要把男性识别成女性。",
+        "- 人物可能是长发、花丛、柔光、古风打扮，看着纤细也可能是男性；只看真实性别，别被氛围带偏。",
+        "- 挑语义最贴近的候选，不要随机挑。",
+        "",
+    ]
+    for k in _IC_DIM_LABEL:
+        L.append("[%s] %s（当前第 %s 项）" % (k, _IC_DIM_LABEL[k], current.get(k, 0)))
+        for i, it in enumerate(options.get(k) or []):
+            zh = it[0] if isinstance(it, (list, tuple)) and it else str(it)
+            tag = ''
+            if k == 'subject':
+                g = _ic_cand_gender(zh)
+                tag = ' [男]' if g == 'male' else (' [女]' if g == 'female' else ' [中性]')
+            L.append("  %d%s %s" % (i, tag, zh))
+        L.append("")
+    return "\n".join(L)
+
+
+@app.post("/api/ic/vision-decompose")
+async def api_ic_vision(body: IcVisionBody):
+    """上传一张参考图 → 能看图的号池模型识别五官/动作/光影/环境 → 拆成六维编号。
+
+    图片像素这一步确实发给模型（data URI），这是「看懂图」的前提，与旧的表征文字匹配不同。
+    号池没配 Key / AI 返回不可解析 / 超时都回 ok:false，前端回退到本地规则，不会卡死。
+    """
+    raw_img = (body.image or "").strip()
+    if not raw_img:
+        return JSONResponse({"ok": False, "error": "没有收到参考图"})
+    mime, b64 = "image/png", raw_img
+    if raw_img.startswith("data:"):
+        head, _, rest = raw_img.partition(",")
+        mime = (head[5:] or "image/png").split(";")[0]
+        b64 = rest
+    options, current = body.options or {}, body.current or {}
+    sizes = {k: len(options.get(k) or []) for k in _IC_DIM_LABEL}
+    if not any(sizes.values()):
+        return JSONResponse({"ok": False, "error": "没有可用的候选选项"})
+    # 第一步：人脸特写单独判性别（串行，不并发——并发两次号池请求会串扰，特写被整图氛围带偏）。
+    # 特写只留中间人脸区，去掉花海/古风氛围，判性别稳定得多。失败就退回整图自带的 gender。
+    gender_hint = ''
+    if (body.gender_image or '').strip():
+        gender_hint = await _ic_detect_gender(body.gender_image, options)
+    # 第二步：主拆解。把可信性别写进提示词开头，让模型从一开始就往对的方向挑。
+    prompt = _ic_vision_prompt(options, current, gender_hint=gender_hint)
+    try:
+        raw = await asyncio.wait_for(
+            pool_mod.chat_vision(prompt, b64, mime=mime, max_tokens=200, timeout=38),
+            timeout=42)
+        matches = _ic_parse_matches(str(raw), set(_IC_DIM_LABEL.keys()), sizes)
+        if not matches:
+            return JSONResponse({"ok": False, "error": "AI 看图返回无法解析",
+                                 "raw": str(raw)[:200]})
+        gender = gender_hint or _ic_gender_of(str(raw))        # 特写判定优先，退回整图自带
+        matches, fixed = _ic_enforce_gender(matches, options, gender)
+        return JSONResponse({"ok": True, "matches": matches,
+                             "gender": gender, "gender_fixed": fixed})
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": f"{type(e).__name__}: {e}"})
 
 
 def _lib(fn, *a, **kw):
@@ -3425,6 +3788,60 @@ async def api_pool_service_auto(body: dict):
     return JSONResponse(pool_service.set_auto_start(home, bool(body.get("enabled"))))
 
 
+@app.get("/api/pool/builtin-key")
+async def api_pool_builtin_key():
+    """内置号池（38651）的用户 Key 状态：与当前出图接口无关。
+
+    号池页的密钥入口固定指向工作台自带的内置池——用户哪怕正用 38650 /
+    第三方接口出图，也能先给内置池备好 Key，为切回做准备。
+    """
+    home = Path.home() / ".dsh" / "chatgpt2api-image"
+    key = pool_mod._read_pool_user_key({"pool_dir": str(home)}) or ""
+    try:
+        svc = pool_service.status({"pool_dir": str(home)})
+    except Exception:
+        svc = {}
+    return JSONResponse({
+        "has_key": bool(key),
+        "api_key": key,
+        "masked": pool_admin.mask_key(key) if key else "",
+        "base_url": "http://127.0.0.1:38651/v1",
+        "home": str(home),
+        "running": bool(svc.get("running")),
+        "message": str(svc.get("message") or ""),
+    })
+
+
+@app.post("/api/pool/builtin-key")
+async def api_pool_builtin_key_new(body: dict | None = None):
+    """给内置号池（38651）确保 / 新签一把用户 Key，同样不随当前出图接口走。
+
+    默认只「确保有」：本地已有就直接返回；body 带 new:true 才真签新 Key
+    （老 Key 不删），此时内置池必须在跑，因为 Key 由号池进程签发。
+    """
+    body = body or {}
+    home = Path.home() / ".dsh" / "chatgpt2api-image"
+    builtin_url = "http://127.0.0.1:38651/v1"
+    if not body.get("new"):
+        key = pool_mod._read_pool_user_key({"pool_dir": str(home)}) or ""
+        if key:
+            return JSONResponse({"ok": True, "created": False, "api_key": key,
+                                 "masked": pool_admin.mask_key(key),
+                                 "home": str(home), "message": ""})
+    bcfg = {"api_base_url": builtin_url, "pool_base_url": builtin_url,
+            "pool_dir": str(home), "monitor_mode": "auto"}
+    res = await pool_admin.ensure_key(force_new=bool(body.get("new")),
+                                      name="生图工作台", cfg=bcfg)
+    if not res.get("ok"):
+        return JSONResponse({"ok": False, "api_key": "",
+                             "message": res.get("message", "生成失败"),
+                             "home": str(home)})
+    key = str(res.get("key") or "")
+    return JSONResponse({"ok": True, "created": bool(res.get("created")),
+                         "api_key": key, "masked": pool_admin.mask_key(key),
+                         "home": str(home), "message": ""})
+
+
 @app.post("/api/pool/use-builtin")
 async def api_pool_use_builtin():
     """一键切回本工作台自带的内置号池（38651）并启动它。
@@ -3436,13 +3853,10 @@ async def api_pool_use_builtin():
     """
     home = Path.home() / ".dsh" / "chatgpt2api-image"
     builtin_url = "http://127.0.0.1:38651/v1"
-    # 读内置池自带的用户 Key，写进 config，确保接口密钥与内置池对齐
+    # 读内置池自带的用户 Key，写进 config，确保接口密钥与内置池对齐。
+    # 没有时不能拿 admin key 顶替——admin key 只管 /api 管理接口，拿去打
+    # /v1 出图必 401。这里先启动内置池，再用 ensure_key 签一把真正的用户 Key。
     user_key = pool_mod._read_pool_user_key({"pool_dir": str(home)}) or ""
-    if not user_key:
-        try:
-            user_key = pool_service.ensure_admin_key(home) or ""
-        except Exception:
-            user_key = ""
     cfg = {}
     if POOL_CONFIG_FILE.exists():
         try:
@@ -3454,6 +3868,9 @@ async def api_pool_use_builtin():
     cfg["api_key"] = user_key
     cfg["pool_dir"] = str(home)
     cfg["monitor_mode"] = "auto"
+    # 显示名跟着接口走：不清掉会残留上一个外部池的名字（如 ChatGPT2API号池），
+    # 切到内置池后界面还叫旧名，容易和本机外部号池混为一谈。
+    cfg["provider_name"] = "内置号池"
     cfg.setdefault("port", 8092)
     try:
         if POOL_CONFIG_FILE.exists():
@@ -3469,6 +3886,20 @@ async def api_pool_use_builtin():
         pass
     # 启动内置池（首次建运行时可能要几十秒，丢线程池不堵事件循环）
     res = await run_in_threadpool(pool_service.start)
+    if not user_key and res.get("ok", True):
+        # 内置池已在跑，补签一把真正的用户 Key 并回写 config（老 Key 不受影响）
+        try:
+            bcfg = {"api_base_url": builtin_url, "pool_base_url": builtin_url,
+                    "pool_dir": str(home), "monitor_mode": "auto"}
+            kres = await pool_admin.ensure_key(cfg=bcfg)
+            if kres.get("ok") and kres.get("key"):
+                user_key = str(kres["key"])
+                cfg["api_key"] = user_key
+                POOL_CONFIG_FILE.write_text(
+                    json.dumps(cfg, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8")
+        except Exception:
+            pass
     await POOL.refresh_env_ids()
     await POOL.refresh_accounts(force=True)
     return JSONResponse({
@@ -3589,7 +4020,7 @@ def _seed_profiles(cfg: dict) -> list[dict]:
             continue
         seed = {
             "api_base_url": base, "pool_base_url": base, "pool_dir": str(d),
-            "provider_name": ("本地写作号池" if port == "38650" else "本地生图号池"),
+            "provider_name": ("本机外部号池" if port == "38650" else "内置号池"),
             "model_image": str(cfg.get("model_image") or ""),
             "model_text": str(cfg.get("model_text") or "auto"),
             "supports_edits": bool(cfg.get("supports_edits", True)),
@@ -4566,6 +4997,8 @@ async def api_generate(req: GenRequest):
         "shoot_type": (req.shoot_type or ""),
         "replace_id": rid,
         "prompt": prompt,
+        "prompt_zh": (req.prompt_zh or "").strip()[:4000],
+        "source": (req.source or "").strip()[:24],
         "status": "queued",
         "created": int(time.time()),
         "account": "",
@@ -5244,7 +5677,78 @@ async def _wx_get_token(gateway: str, token: str) -> str | None:
 # 小标题来自每条分镜的 title 字段；若为空则只显示正文与图片，不出空标题。
 # tail_html：首屏专用，在第一张图之后追加「内容要点」等区块。
 # first=True 表示这是文章第一屏：标题紧贴作者行下方，不再额外留出顶部空行（否则顶部会多出一行空白）。
-def _wx_news_section(title: str, caption: str, url: str, tail_html: str = "", first: bool = False) -> str:
+def _wx_prompt_lines(text: str) -> list[str]:
+    """把整段中文骨架按句读拆成一条条提示词，内容一字不改。
+
+    骨架本来就是「风格参数；画面内容；构图；不要……」的格式，按句号/分号断开
+    正好是一行一条，读起来像提示词清单，不像图片说明。画幅 2:3 这类参数也留着：
+    用户要的就是能直接复制去改的完整提示词。
+    """
+    raw = re.sub(r"\s+", " ", (text or "").strip())
+    if not raw:
+        return []
+    return [p for p in (x.strip(" ，,、；;。") for x in re.split(r"[；;。]", raw)) if p]
+
+
+def _wx_prompt_block(text: str) -> str:
+    """图片下方的提示词区块：小标题 + 逐条列出，和正文说明区分开。"""
+    lines = _wx_prompt_lines(text)
+    if not lines:
+        return ""
+    label = ('<div style="font-size:12px;font-weight:700;color:#3f7d68;'
+             'letter-spacing:1px;margin:0 0 5px;">提示词</div>')
+    items = "".join(
+        '<p style="margin:0 0 4px;font-size:13px;line-height:1.65;color:#3c5140;">· '
+        + _wx_escape(x) + "</p>" for x in lines)
+    return ('<div style="margin:2px 0 16px;padding:10px 12px;background:#f6f9f1;'
+            'border-left:3px solid #3f7d68;border-radius:4px;">' + label + items + "</div>")
+
+
+def _wx_prompt_feature(group: str) -> str:
+    """按系列名取一句特色，回答「为什么要推这个风格」。
+
+    文案跟系列一起放在 prompt_studio 的元数据里，加新系列时顺手写；
+    查不到时用一段有信息量的兜底，不讲「内容丰富」这类空话。
+    """
+    g = re.sub(r"\s+", " ", (group or "").strip())
+    for s in (prompt_studio.catalog().get("series") or []):
+        if g and g in (s.get("name", ""), s.get("label", ""), s.get("id", "")):
+            return s.get("wx_feature", "")
+    return ("这一组按统一的构图、配色和留白规则出，换主题就能复用，"
+            "风格稳定不容易翻车。")
+
+
+def _wx_prompt_intro(group: str, topics: list[str], count: int) -> str:
+    """提示词页专属开场白：本地拼，不调模型、不烧额度、措辞可预测。
+
+    group 是系列名（如「新中式水墨」），topics 是本次各张的主题（如「远山」「竹影」）。
+    开场黄金位置讲风格特色，提示词全文放在每张图下面。
+    """
+    g = re.sub(r"\s+", " ", (group or "").strip()) or "图片"
+    names = [t.strip() for t in topics if t and t.strip()][:8]
+    head = "今天给大家介绍一组配图。" if g == "图片" else "今天给大家介绍一组" + g + "配图。"
+    if names:
+        joined = "、".join(names)
+        body = "这次一共做了 " + str(count) + " 张，分别是" + joined + "。"
+    else:
+        body = "这次一共做了 " + str(count) + " 张。"
+    return head + body + _wx_prompt_feature(g)
+
+
+def _wx_intro_block(text: str) -> str:
+    """开场白区块：与正文同款绿色小标题，正文段落走同一套字号行高。"""
+    h2 = ('<h2 style="font-size:18px;font-weight:700;color:#1f9d6b;margin:0 0 10px;'
+          'padding:4px 0 4px 12px;line-height:1.45;'
+          'border-left:4px solid #1f9d6b;'
+          'background:linear-gradient(90deg,rgba(31,157,107,.10),rgba(31,157,107,0));">')
+    p = ('<p style="margin:0 0 14px;font-size:16px;line-height:1.85;'
+         'color:#3a3a3a;letter-spacing:.2px;">')
+    return ('<section style="margin:0 0 22px;">' + h2 + '写在前面</h2>'
+            + p + _wx_escape(text) + "</p></section>")
+
+
+def _wx_news_section(title: str, caption: str, url: str, tail_html: str = "",
+                     first: bool = False, zh_line: str = "") -> str:
     esc_title = _wx_escape((title or "").strip())
     esc_cap = _wx_escape((caption or "").strip())
     parts: list[str] = ['<section style="margin:0 0 22px;">']
@@ -5262,6 +5766,9 @@ def _wx_news_section(title: str, caption: str, url: str, tail_html: str = "", fi
     parts.append('<p style="text-align:center;margin:6px 0 10px;">'
                  '<img src="' + url + '" style="max-width:100%;border-radius:10px;'
                  'box-shadow:0 2px 12px rgba(0,0,0,.08);"></p>')
+    # 提示词页专属：图片下方贴完整中文骨架，按句拆条，能直接复制去改
+    if zh_line:
+        parts.append(_wx_prompt_block(zh_line))
     if tail_html:
         parts.append(tail_html)
     parts.append("</section>")
@@ -5651,6 +6158,46 @@ async def _wx_footer_content(topic: str, screens: list[dict]) -> dict:
         return _wx_footer_fallback(topic, screens)
 
 
+def _wx_prompt_footer(group: str | list[str], topics: list[str], count: int) -> dict:
+    """提示词配图专属结尾：本地拼，不调模型。
+
+    这类图文没有新闻正文，AI 结尾会写成「这期聊到的话题」，和一张张配图对不上。
+    结尾按读者真正能做的事写：把提示词拿走、换个主题复用、说下期想看什么。
+    标签按实际出图系列取（水墨画 / 微缩场景 / 旅行海报…），不拿「三组配图」这类
+    场合词凑数；查不到系列就不硬编题材标签，只保留账号固定标签。
+    """
+    groups = [group] if isinstance(group, str) else list(group or [])
+    groups = [re.sub(r"\s+", " ", (g or "").strip()) for g in groups]
+    groups = [g for g in groups if g]
+    names = [t.strip() for t in topics if t and t.strip()][:3]
+    subject = "、".join(names) if names else ("、".join(groups) if groups else "图片")
+
+    all_series = prompt_studio.catalog().get("series") or []
+    tag_lists: list[list[str]] = []
+    for g in groups:
+        for s in all_series:
+            if g in (s.get("name", ""), s.get("label", ""), s.get("id", "")):
+                tag_lists.append([t for t in (s.get("wx_tags") or []) if t.startswith("#")])
+                break
+    tags: list[str] = []
+    if len(tag_lists) > 1:
+        # 一次推多个系列：每个只取一个主标签，别让前两个把名额吃光
+        for lst in tag_lists:
+            if lst and lst[0] not in tags:
+                tags.append(lst[0])
+    else:
+        tags = list((tag_lists[0] if tag_lists else [])[:3])
+    tags = tags[:5] + ["#提示词", _WX_BRAND_TAG]
+    return {
+        "closing": ("这组图一共 " + str(count) + " 张，主题是" + subject + "。"
+                    "每张下面的提示词就是出图时用的原文，复制出去换个主题词就能再用一次。"),
+        "quote": "存一条能用的提示词，比收藏十张好看的图更划算。",
+        "discuss": "你最想用哪套风格做自己的封面？评论区说个主题，我下一批按它出。",
+        "follow": _WX_FOLLOW,
+        "tags": " ".join(dict.fromkeys(tags)),
+    }
+
+
 def _wx_news_footer(data: dict) -> str:
     """图文消息结尾：版式与正文每一屏完全一致（同款 h2 + 同款正文段落），仅 news 追加。"""
     h2 = ('<h2 style="font-size:18px;font-weight:700;color:#1f9d6b;margin:0 0 10px;'
@@ -5746,14 +6293,28 @@ async def api_push_wechat_draft(req: PushDraftRequest):
             return JSONResponse({"ok": False, "error": str(e), "errors": errors})
 
     # ---- news 图文消息 ----
-    screens: list[dict] = []        # 每屏：{title, caption, url}
+    screens: list[dict] = []        # 每屏：{title, caption, url, zh_line}
     thumb_media_id: str | None = None
+    # 提示词页专属：这批图里若有 source=prompt 的记录，正文改成「开场白 + 每图一份完整提示词」。
+    # 单图 / 多图 / 文案出的图没有 source，读历史拿不到，就走原来的正文逻辑，一行不动。
+    prompt_group = ""
+    prompt_topics: list[str] = []
+    has_prompt = False
     for idx, it in enumerate(prepared):
         url = await _wx_post_media(gateway, token, it["jpg"], "uploadimg", retries=3)
         if not url:
             errors.append("正文图上传失败: " + it["job_id"])
             continue
-        screens.append({"title": it["title"], "caption": it["caption"], "url": url})
+        rec = HISTORY.get(it["job_id"]) or {}
+        is_prompt = (rec.get("source") or "") == "prompt"
+        zh_line = (rec.get("prompt_zh") or "").strip() if is_prompt else ""
+        if is_prompt:
+            has_prompt = True
+            if not prompt_group:
+                prompt_group = (rec.get("group") or "").strip()
+            prompt_topics.append((it["title"] or rec.get("topic") or "").strip())
+        screens.append({"title": it["title"], "caption": it["caption"],
+                        "url": url, "zh_line": zh_line})
         if idx == 0:
             thumb_media_id = await _wx_post_media(gateway, token, it["jpg"], "material/add", retries=3)
     if not screens:
@@ -5775,14 +6336,27 @@ async def api_push_wechat_draft(req: PushDraftRequest):
             break
     # 要点和结尾两处润色彼此独立，并发跑：原本串行 20s+20s，现在只等最慢那一个。
     # 各自内部已有 8s 硬超时 + 本地兜底，推送不会再被号池聊天通道拖住。
-    lead_points, footer_data = await asyncio.gather(
-        _wx_lead_summary(req.title, screens, lead_hint),
-        _wx_footer_content(req.title, screens),
-    )
+    if has_prompt:
+        # 提示词页这批图没有新闻正文：要点与结尾都改成模板，两次 AI 调用都省掉。
+        # AI 结尾会写成「这期聊到的话题」，配一组提示词图读起来对不上。
+        lead_points, footer_data = [], _wx_prompt_footer(prompt_group, prompt_topics, len(screens))
+    else:
+        lead_points, footer_data = await asyncio.gather(
+            _wx_lead_summary(req.title, screens, lead_hint),
+            _wx_footer_content(req.title, screens),
+        )
+    if lead_points is None:
+        lead_points = []
+    intro_text = _wx_prompt_intro(prompt_group, prompt_topics, len(screens)) if has_prompt else ""
     sections = []
+    if intro_text:
+        # 开场白放最前，讲清这是哪个系列、这次有哪几张
+        sections.append(_wx_intro_block(intro_text))
     for i, sc in enumerate(screens):
-        tail = _wx_lead_block(lead_points) if (i == 0 and lead_points) else ""
-        sections.append(_wx_news_section(sc["title"], sc["caption"], sc["url"], tail_html=tail, first=(i == 0)))
+        tail = "" if has_prompt else (_wx_lead_block(lead_points) if (i == 0 and lead_points) else "")
+        sections.append(_wx_news_section(sc["title"], sc["caption"], sc["url"],
+                                         tail_html=tail, first=(i == 0),
+                                         zh_line=(sc.get("zh_line") or "")))
     parts = sections + [_wx_news_footer(footer_data)]
     content_html = (
         '<div style="font-size:16px;line-height:1.85;color:#3a3a3a;letter-spacing:.2px;'
@@ -5795,7 +6369,7 @@ async def api_push_wechat_draft(req: PushDraftRequest):
     # 摘要优先用要点第一条：那句带时间的中心思想，订阅号列表里一眼就能看到「发生了什么」，
     # 没提炼出来才退回「首屏小标题：首屏正文」
     lead_line = re.sub(r"^\s*·\s*", "", (lead_points[0] if lead_points else "")).strip()
-    digest = (lead_line or ((first_title + "：" if first_title else "") + first_cap))[:64]
+    digest = (intro_text or lead_line or ((first_title + "：" if first_title else "") + first_cap))[:64]
     title = _wx_title((req.title or "").strip() or "AI 生成的图文")
     wx_token = await _wx_get_token(gateway, token)
     if not wx_token:

@@ -60,12 +60,15 @@ ok('GenRequest 默认 ref_mode=style', app.GenRequest(mode='image', topic='t').r
 ok('ComposeRequest 默认 ref_mode=style', app.ComposeRequest().ref_mode == 'style')
 ok('REF_FUSION 只借风格不抄内容',
    '借鉴风格' in composer.REF_FUSION and '复制这张图' in composer.REF_FUSION)
-ok('REF_FUSION_FULL 是一比一复刻', '一比一还原' in composer.REF_FUSION_FULL)
+ok('REF_FUSION_FULL 身份照参考图、其余听提示词（不再整张照抄让组合失效）',
+   '人物身份、性别、五官与年龄以参考图为准' in composer.REF_FUSION_FULL
+   and '其余一律服从提示词' in composer.REF_FUSION_FULL
+   and '不要整张照抄参考图' in composer.REF_FUSION_FULL)
 _r1 = app.GenRequest(mode='image', topic='t'); _r1.ref_id = 'x'; _r1.ref_mode = 'style'; _r1.prompt = None
 _r2 = app.GenRequest(mode='image', topic='t'); _r2.ref_id = 'x'; _r2.ref_mode = 'full'; _r2.prompt = None
 ok('build_image_prompt 按 ref_mode 走不同指令',
    '借鉴风格' in app.build_image_prompt(_r1)
-   and '一比一还原' in app.build_image_prompt(_r2)
+   and '其余一律服从提示词' in app.build_image_prompt(_r2)
    and app.build_image_prompt(_r1) != app.build_image_prompt(_r2))
 ok('build_image_prompt 已有 prompt 也把参考约束拼在最前（不丢约束）',
    app.build_image_prompt(app.GenRequest(mode='image', topic='t', ref_id='x',
@@ -991,6 +994,7 @@ routes = [
     ('/api/pool/proxy', 200),
     ('/api/config', 200),
     ('/api/prompt/catalog', 200),
+    ('/api/recipes', 200),
     ('/img/individual/FA/FA-001.webp', 200),
 ]
 for path, expect in routes:
@@ -1039,14 +1043,114 @@ try:
     _bc = client.post('/api/prompt/batch', json={'food': 'Tiramisu', 'count': 5}).json()
     ok('自定义食物批量退化为单条并给出说明',
        _bc.get('count') == 1 and bool(_bc.get('note')), str(_bc.get('note'))[:40])
+    # 场景配方：按发布场景给成套参数，卡号必须在库里，内容包与代码分离
+    try:
+        import recipes as recipes_mod, os
+        _dk = tempfile.mkdtemp(prefix='wb-recipes-')
+        _old_home = os.environ.get('DSH_HOME')
+        os.environ['DSH_HOME'] = _dk
+        try:
+            rc = recipes_mod.load()
+            ok('场景配方三场景齐且每套卡号有效',
+               {'wx-cover', 'xhs', 'video-cover'} <= {s['id'] for s in rc['scenes']}
+               and rc['count'] >= 9 and not rc['invalid'],
+               f"{rc['count']} 套 / 失效 {len(rc['invalid'])}")
+            _wx = next(s for s in rc['scenes'] if s['id'] == 'wx-cover')
+            _r0 = _wx['recipes'][0]
+            ok('配方字段齐全：三张卡 + 画幅 + 关键词 + 字位 + 理由',
+               all(_r0.get(k) for k in ('layout_id', 'style_id', 'color_id', 'ratio',
+                                        'keyword', 'note', 'why')) and _r0['ratio'] == '2.35:1')
+            ok('数据文件落在运行时目录，不在包内',
+               str(recipes_mod._path()).startswith(_dk) and 'recipes.json' in str(recipes_mod._path()))
+            _bad = {'scenes': [{'id': 'x', 'recipes': [{'id': 'r', 'ratio': '7:1'}]}]}
+            _pf = pathlib.Path(_dk) / 'image-workbench' / 'recipes.json'
+            _before = _pf.read_bytes()
+            ok('坏内容包被拒且不写盘', recipes_mod.import_data(_bad).get('ok') is False
+               and _pf.read_bytes() == _before)
+            _new = {'version': 2, 'scenes': [
+                {'id': 'xhs', 'recipes': [{'id': 'new-one', 'name': '新配方',
+                  'layout_id': 'EC-001', 'style_id': 'FD-002', 'color_id': 'C-21',
+                  'ratio': '3:4', 'keyword': '测试', 'note': '测试', 'why': '测试'}]}]}
+            ok('导入新内容包后总数生效', recipes_mod.import_data(_new).get('ok') is True
+               and recipes_mod.load()['count'] == 1)
+            ok('恢复内置配方回到九套', recipes_mod.reset_seed()['count'] >= 9)
+        finally:
+            if _old_home is None:
+                os.environ.pop('DSH_HOME', None)
+            else:
+                os.environ['DSH_HOME'] = _old_home
+    except Exception as e:
+        ok('场景配方模块', False, type(e).__name__ + ': ' + str(e)[:120])
+    _html_recipes = ROOT / 'static' / 'index.html'
+    _src_recipes = _html_recipes.read_text(encoding='utf-8')
+    ok('前端有场景配方入口与载入逻辑',
+       all(s in _src_recipes for s in ('id="comboRecipeBtn"', 'id="recipeDlg"',
+                                       '/api/recipes', 'function rpApply'))
+       and 'recipes_mod' in (ROOT / 'app.py').read_text(encoding='utf-8'))
+    # 提示词页推送公众号：中文骨架随图进历史，历史推送时写开场白 + 每图完整提示词
+    _zh_full = ("日系波普动漫海报，竖版 2:3，一个可爱少女拟人化成草莓蛋糕，粉色双马尾，"
+                "草莓发卡，大眼睛；粗黑描边、平涂；背景是超大泡泡字；不要多余文字。")
+    ok('中文骨架按句拆成一条条提示词，画幅参数也留着',
+       app._wx_prompt_lines(_zh_full) == [
+           '日系波普动漫海报，竖版 2:3，一个可爱少女拟人化成草莓蛋糕，粉色双马尾，草莓发卡，大眼睛',
+           '粗黑描边、平涂', '背景是超大泡泡字', '不要多余文字'],
+       str(app._wx_prompt_lines(_zh_full)))
+    ok('空骨架不渲染提示词块',
+       app._wx_prompt_lines('') == [] and app._wx_prompt_block('') == '')
+    _intro = app._wx_prompt_intro('新中式水墨', ['远山', '竹影', '寒江孤舟'], 3)
+    ok('开场白本地拼：系列名 + 张数 + 主题列表 + 风格特色',
+       '新中式水墨' in _intro and '3 张' in _intro and '远山、竹影、寒江孤舟' in _intro
+       and '宣纸' in _intro and '朱印' in _intro
+       and '中文骨架提示词' not in _intro, _intro[:50])
+    _feats = [(s.get('name'), s.get('wx_feature', ''))
+              for s in (pc.get('series') or [])]
+    ok('每个系列都写好了自己的特色，且互不重复',
+       len(_feats) >= 5 and all(len(f) >= 40 for _, f in _feats)
+       and len({f for _, f in _feats}) == len(_feats),
+       str([(n, len(f)) for n, f in _feats]))
+    _fb = app._wx_prompt_intro('没见过的系列', ['甲'], 1)
+    ok('陌生系列兜底讲规则不讲空话',
+       '统一的构图、配色和留白规则' in _fb and '中文骨架提示词' not in _fb,
+       _fb[:60])
+    ok('系列名为空时不出现「一组图片配图」',
+       '一组图片配图' not in app._wx_prompt_intro('', [], 1))
+    _pf = app._wx_prompt_footer('新中式水墨', ['远山', '竹影'], 2)
+    _pf_html = app._wx_news_footer(_pf)
+    ok('提示词配图结尾走本地模板，讲拿走提示词不讲本期话题',
+       '写在最后' in _pf_html and '复制出去换个主题词' in _pf['closing']
+       and '这期聊到' not in _pf_html and '#Bluxe的AI办公笔记' in _pf['tags'], _pf['closing'])
+    ok('标签按真实题材走，不拿系列名或场合词凑数',
+       all(t in _pf['tags'] for t in ('#水墨画', '#新中式', '#国风插画'))
+       and '#新中式水墨' not in _pf['tags'] and '#AI配图' not in _pf['tags'], _pf['tags'])
+    _pf_mix = app._wx_prompt_footer(['复古旅行海报', '新中式水墨', '等距微缩场景'], [], 3)
+    ok('多系列合并时各取一张题材标签，不出现「三组配图」',
+       all(t in _pf_mix['tags'] for t in ('#旅行海报', '#水墨画', '#微缩场景'))
+       and '#三组配图' not in _pf_mix['tags'], _pf_mix['tags'])
+    ok('系列名查不到时不硬编题材标签',
+       app._wx_prompt_footer('没见过的系列', ['甲'], 1)['tags'] == '#提示词 #Bluxe的AI办公笔记')
+    _sec = app._wx_news_section('远山', '', 'http://x/img.jpg', zh_line=_zh_full)
+    ok('完整提示词渲染在图片下方，带标签且逐条列出',
+       _sec.find('/img.jpg') < _sec.find('>提示词<')
+       and _sec.count('border-left:3px solid') == 1
+       and _sec.count('· ') == 4, _sec[-260:])
+    _sec_plain = app._wx_news_section('远山', '', 'http://x/img.jpg')
+    ok('普通图不渲染骨架行', 'border-left:3px solid' not in _sec_plain)
+    _gr = app.GenRequest.model_fields
+    ok('出图请求有 prompt_zh 与 source 字段',
+       'prompt_zh' in _gr and 'source' in _gr and 'source' in _gr)
+    _src_pg = (ROOT / 'static' / 'index.html').read_text(encoding='utf-8')
+    ok('提示词页提交带骨架与来源',
+       all(s in _src_pg for s in ("prompt_zh: it.prompt_zh || ''", "source: 'prompt'",
+                                  'group: (curSeries() && curSeries().name)')))
     ok('未知系列明确报错不静默回默认',
        client.post('/api/prompt/build',
                    json={'series': 'nope', 'flavor': 'cat'}).json().get('ok') is False)
 
     # 系列表扩容：一个系列一套题材语法，字段释义必须跟着系列换，不能全都是「发色/发饰」
     _sids = {x.get('id'): x for x in (pc.get('series') or [])}
-    ok('系列表四套齐：波普少女 / 复古旅行 / 等距微缩 / 新中式水墨',
-       {'pop-food-girl', 'vintage-travel', 'iso-diorama', 'ink-wash'} <= set(_sids),
+    ok('系列表五套齐：波普少女 / 复古旅行 / 等距微缩 / 新中式水墨 / 彩铅折纸',
+       {'pop-food-girl', 'vintage-travel', 'iso-diorama', 'ink-wash',
+        'origami-paper'} <= set(_sids),
        '/'.join(_sids.keys()))
     ok('每个系列都备够主题，且六个参数槽齐全',
        all(len(x.get('flavors') or []) >= 6 and len(x.get('fields') or []) == 6
@@ -1075,6 +1179,22 @@ try:
        and 'album leaf' in _ink.get('prompt', '')
        and 'Dense dark ink' in _ink.get('prompt', '')
        and '七成留白' in _ink.get('prompt_zh', ''))
+    _og1 = client.post('/api/prompt/build',
+                       json={'series': 'origami-paper', 'flavor': 'hospital-corridor',
+                             'shot': 'close', 'tone': 'art'}).json()
+    ok('彩铅折纸：场景名进提示词，折纸艺术档与特写档生效',
+       bool(_og1.get('ok')) and 'Hospital Corridor' in _og1.get('prompt', '')
+       and 'Full-color paper sculpture mode' in _og1.get('prompt', '')
+       and 'Tight medium close-up' in _og1.get('prompt', '')
+       and '全彩纸雕' in _og1.get('prompt_zh', '')
+       and '[' not in _og1.get('prompt', '') and '[' not in _og1.get('prompt_zh', ''))
+    _og2 = client.post('/api/prompt/build',
+                       json={'series': 'origami-paper', 'flavor': 'rainy-station',
+                             'tone': 'deep'}).json()
+    ok('彩铅折纸：折纸立体档纵深与浅桃粉肤落词',
+       bool(_og2.get('ok')) and 'Three-dimensional paper diorama mode' in _og2.get('prompt', '')
+       and 'peachy-pink' in _og2.get('prompt', '')
+       and '浅桃粉' in _og2.get('prompt_zh', ''))
     ok('三套新系列没有「人物」维度，前端不该空占一列',
        all(_sids.get(k, {}).get('genders') == []
            for k in ('vintage-travel', 'iso-diorama', 'ink-wash')))
@@ -3071,6 +3191,373 @@ ok('快照在目录加载后恢复，且清空时一并抹掉快照，避免刷�
    and 'if (snap) restorePromptSession(snap);' in _html
    and 'localStorage.removeItem(PS_KEY)' in _html,
    '恢复太早控件还没建好；或清空后刷新又恢复回来')
+# 2026-11-30 第十二轮：灵感组合弹窗（六维自由组合 + 锁定重抽 + 四路输出 + 载入生图）
+ok('提示词工坊标题旁有「灵感组合」按钮，点开独立弹窗，不塞满主界面',
+   'id="btnInspire"' in _html
+   and '💡 灵感组合' in _html
+   and 'id="icDlg" class="wide ic"' in _html
+   and 'if (el(\'btnInspire\')) el(\'btnInspire\').onclick = openIC;' in _html
+   and 'function openIC()' in _html
+   and 'dlg.showModal();' in _html,
+   '把六维控件直接铺在工坊页上太挤，用户要的是「一个按钮 + 弹窗」')
+ok('灵感组合六维数据齐全，每维 10 条中英双语，6 个预设，且六维卡片全走语义变量无颜色字面量',
+   'var IC_DATA = {' in _html
+   and _html.count("['") >= 60
+   and 'var IC_KEYS = [\'subject\',\'action\',\'environment\',\'camera\',\'light\',\'visual\']' in _html
+   and 'var IC_PRESETS = [' in _html
+   and "name:'鹤背行云'" in _html
+   and 'var IC_BASE_EN = ' in _html,
+   '选项太少凑不出组合，或颜色写死在样式里跟着换肤就乱套')
+ok('灵感组合有锁定重抽、四路输出（中文/英文/GPT/MJ）、质量检查，纯前端拼装不碰后端',
+   'function icRandomOne(k)' in _html
+   and 'function icRandomize()' in _html
+   and 'if (!IC.locks[k]) IC.v[k] = icRandomOne(k);' in _html
+   and "return {zh: z.join('\\n'), en: e.join('\\n'), gpt: gpt, mj: mj};" in _html
+   and "IC.tab = b.getAttribute('data-tab');" in _html
+   and 'function icChecks()' in _html
+   and '/api/prompt/combine' not in _html,
+   '重抽会连抽同一个、四路少一路、或为纯前端组合加了后端接口，都违背「简单快速」')
+ok('灵感组合「载入生图」复用原 render()+generate 链路，不动系列和提示词库',
+   'function icLoadToStudio()' in _html
+   and 'render([{name:\'灵感组合 · \'' in _html
+   and 'prompt: all.en, prompt_zh: all.zh' in _html
+   and "size: IC.ratio, lib: true, ref: null}]" in _html
+   and 'if (el(\'icLoad\')) el(\'icLoad\').onclick = icLoadToStudio;' in _html,
+   '另写一套出图链路会让预览、下载、停止、存起来全失效')
+# 2026-11-30 第十三轮：弹窗 label 不折行、默认 3:4、批量生成 + 整批载入
+ok('灵感组合工具栏 label 不折行，「预设 / 画幅」两字不被挤成上下两行',
+   'white-space:nowrap;flex:0 0 auto}' in _html
+   and 'class="ic-count">一次出' in _html,
+   '红框里「预设」「画幅」被压成竖排两行，看不清是啥')
+ok('灵感组合默认画幅 3:4，HTML 选中态 / 初始状态 / 首个预设三处一致',
+   '<option value="3:4" selected>3:4 竖版</option>' in _html
+   and "ratio:'3:4', notes:'', tab:'zh', preset:'', batch:[]" in _html
+   and "name:'鹤背行云', values:[0,0,0,0,0,0], ratio:'3:4'" in _html,
+   '默认画幅三处不一致，打开弹窗显示的还是 2:3 或 9:16')
+ok('灵感组合支持一次出 N 条批量生成，整批一次载入工坊（复用 render 多卡）',
+   'function icBatchGenerate()' in _html
+   and 'function icPromptsOf(v, ratio, notes)' in _html
+   and "if (n > 1){ icBatchGenerate(); return; }" in _html
+   and 'var rows = IC.batch.map(function(b, i)' in _html
+   and 'render(rows, \'灵感组合已载入 \'' in _html
+   and 'id="icCount"' in _html,
+   '只能一条条生成再载入，用户要的一次 N 条做不到')
+# 2026-11-30 第十四轮：题库去雾灰，六维默认档通透，质量基线加通透硬约束
+ok('灵感组合题库去雾灰：默认档通透、光线与色彩档清除薄雾散射/青灰烟白，质量基线带通透约束',
+   'low-angle golden side backlight in crystal-clear air' in _html
+   and 'cinematic Chinese mythology with warm gold, vermilion and ivory white' in _html
+   and 'colossal Chinese mythological stone palaces under a clear bright sky' in _html
+   and 'realistic fog scattering' not in _html
+   and 'slate blue-gray, ochre gold and mist white' not in _html
+   and 'atmospheric perspective' not in _html
+   and 'no gray haze' not in _html
+   and 'vivid clean color, luminous directional light' in _html
+   and '色彩清透饱和，空气层次分明' in _html,
+   '灵感组合默认出图蒙一层雾、偏灰暗压抑——主因是光线档薄雾散射+色彩档青灰烟白同时命中，质量基线还带空气透视')
+# 2026-11-30 第十五轮：画质档——默认高清写实，四路输出末尾追加画质词，en 真实影响出图
+ok('灵感组合画质档：默认高清写实、四档可选、画质词追加到 zh/en/gpt/mj 四路末尾（en 影响出图）',
+   'id="icQuality"' in _html
+   and '<option value="hd" selected>高清写实</option>' in _html
+   and 'var IC_QUALITY = {' in _html
+   and "sharp focus, high detail, crisp textures, 8k resolution, professional photography, lifelike clarity" in _html
+   and "quality:'hd'" in _html
+   and "var q = IC_QUALITY[IC.quality] || IC_QUALITY.hd;" in _html
+   and "if (q.zh) z.push('', '【画质】', q.zh);" in _html
+   and "if (q.en) e.push('', 'IMAGE QUALITY', q.en);" in _html
+   and "(q.en ? ', ' + q.en : '')" in _html
+   and "el('icQuality').onchange" in _html,
+   '灵感组合出图偏软不够高清——缺清晰度锚点词，波普美食少女那种高清感来自 sharp focus/8k 这类画质词')
+# 2026-12-01 第十三轮：参考图控制（上传参考图 → 本地提特征 → 文本 AI 挑六维）
+ok('灵感组合参考图控制：单图上传区，用户只传一张照片，AI 后台自动识别五官/动作/光影/环境拆六维，不再手选四维',
+   'id="icRefOpen"' in _html
+   and 'class="ic-side-ref" id="icRefOpen"' in _html
+   and 'id="icRefThumb"' in _html and 'id="icRefSideSub"' in _html
+   and 'function icrSyncSide()' in _html
+   and 'id="icRefDlg" class="wide icr-auto"' in _html
+   and 'if (el(\'icRefOpen\')) el(\'icRefOpen\').onclick = openICRef;' in _html
+   and 'id="icrDrop"' in _html and 'id="icrFile"' in _html
+   and 'id="icrPreview"' in _html and 'id="icrRecog"' in _html
+   and '上传一张照片，点「提示词匹配」自动拆解六维提示词' in _html
+   and 'userTouched:false, suggestion:null, matched:false' in _html
+   and 'icrGrid' not in _html and 'icrScope' not in _html,
+   '让用户手选四维传四张图是反人类设计，普通用户根本不知道该把自拍放哪个维度')
+ok('参考图缩略图用 480px 高清单独出图，不再拿 72px 分析小图给人看（放大不糊）',
+   'Math.min(480 / iw, 480 / ih, 1)' in _html
+   and "tc.toDataURL('image/jpeg', 0.86)" in _html
+   and 'function shrinkForPreview(dataUrl)' in _html
+   and 'resolve({url: tc.toDataURL' in _html
+   and 'function localColorFeature(img)' in _html,
+   '缩略图直接用 72px 分析图，放大全是马赛克看着很 low')
+ok('参考图预览框按图片真实比例竖着放，默认 3:4，不再被网格拉成横条裁掉人像上下',
+   'grid-template-columns:minmax(0,390px) minmax(0,1fr)' in _html
+   and 'aspect-ratio:var(--icr-ar, 3 / 4)' in _html
+   and 'var ar = Math.min(1.35, Math.max(0.75, ih / iw))' in _html
+   and "drop.style.setProperty('--icr-ar', '1 / '" in _html
+   and "drop.style.removeProperty('--icr-ar')" in _html,
+   '3:4 竖图塞进横向框被 cover 裁掉上下，等于换了一张图')
+# 2026-12-01 第十六轮：参考图接入图生图（edits）一比一还原，解决「一点也不像」
+ok('参考图上传后自动存服务器拿 ref_id 当图生图底图，不弹窗让用户选',
+   "fetch('/api/ref'" in _html
+   and 'function icrUploadRef(dataUrl)' in _html
+   and 'if (d && d.id) ICR.refId = d.id;' in _html
+   and 'icrUploadRef(prev.url);' in _html
+   and 'icrUploadRef(prev.url);' in _html
+   and '存底图照旧自动做；拆六维改成用户点按钮才启动' in _html,
+   '参考图只是本地挑词、像素没喂给生图模型，出图永远不像参考图')
+ok('灵感组合载入生图自动带 ref_id + full 一比一还原，走 /v1/images/edits；没传图不影响普通出图',
+   'var IREF = {id:\'\', mode:\'full\'}' in _html
+   and 'window.iwSetRef = function(id, mode)' in _html
+   and 'window.iwClearRef = function()' in _html
+   and 'ref_id: IREF.id || null, ref_mode: IREF.mode || \'full\'' in _html
+   and "if (ICR.refId) window.iwSetRef(ICR.refId, 'full');" in _html
+   and 'window.iwClearRef();' in _html,
+   '参考图没接进图生图，载入生图后还是按预设词画，不可能像参考图')
+ok('参考图整张图发给能看图的 AI 拆解六维（像素上传是看懂图的前提），AI 失败回退本地颜色规则',
+   "fetch('/api/ic/vision-decompose'" in _html
+   and 'function icrDecompose(dataUrl)' in _html
+   and 'function icrLocalMatchFallback()' in _html
+   and 'ctx.getImageData' in _html
+   and 'icrApplyMatches' in _html
+   and 'function showRecognition(matches, fromAI, preview, applied)' in _html
+   and 'AI 看图识别结果' in _html,
+   'AI 挂了没有兜底就成了死键；用户也看不到 AI 到底看懂了什么')
+ok('AI 看图拆的六维填回时锁住的维度保持不变，用户手动锁的不会被覆盖',
+   'if (IC.locks[k]){ locked++; continue; }' in _html
+   and 'function icrApplyMatches(matches, note)' in _html
+   and 'IC.v[k] = matches[k]; changed++;' in _html,
+   '用户手动锁的维度被自动结果覆盖，白锁')
+# 2026-12-01 第十七轮：传图后组合「没变化」= AI 通道超时挂死 + split 只动 2 维 + 要手点第二次
+ok('点「提示词匹配」才启动双阶段拆解：本地规则先填一版，AI 拆完回来再覆盖，60 秒竞速防卡死',
+   'icrDecompose(ICR.thumb || ICR.image);' in _html
+   and 'var IC_VISION_TIMEOUT = 60000' in _html
+   and 'function icrDecompose(dataUrl)' in _html
+   and 'if (ICR.busy){ say(\'正在识别上一张，稍等一下\'); return; }' in _html
+   and 'var quick = icrLocalMatchFallback();' in _html
+   and "icrApplyMatches(quick);" in _html
+   and 'AI 正在看图拆解六维（约需 20 秒），完成会自动更新' in _html
+   and '快速预览（AI 正在拆解六维…）' in _html
+   and '看图拆解只用 480px 缩略图' in _html
+   and 'icrStatus(msg, \'\');  /* 降级不是错误，别标红吓人' in _html
+   and '可点「重新匹配」再试' in _html
+   and 'var timer = setTimeout(function(){ finish(icrLocalMatchFallback(), false); }, IC_VISION_TIMEOUT);' in _html
+   and 'clearTimeout(timer);' in _html
+   and 'var aiDone = false;' in _html,
+   'AI 看图 16~25 秒静默等待，用户传图后以为组合根本没变化')
+ok('后端 /api/ic/vision-decompose：把整张图 base64 发给能看图的号池模型，看图挑六维编号，脏输出回退，限时防拖死',
+   '@app.post("/api/ic/vision-decompose")' in _src_app
+   and 'class IcVisionBody(BaseModel)' in _src_app
+   and 'def _ic_vision_prompt(' in _src_app
+   and 'pool_mod.chat_vision(prompt, b64, mime=mime' in _src_app
+   and 'def _ic_parse_matches(' in _src_app
+   and    'timeout=42)' in _src_app
+   and    'timeout=38)' in _src_app,
+   '不把图发给模型看，AI 只能数颜色，永远拆不出五官/动作/环境')
+# 2026-12-01 第十八轮：迟到识别不覆盖手动选择 + full 不再压死提示词 + 男性候选
+ok('看图任务带代次：关弹窗 / 手动改六维 / 换图 / 清空都让旧结果作废，绝不迟到覆盖',
+   'abort:null,' in _html
+   and 'userTouched:false, suggestion:null, matched:false' in _html
+   and 'function markIcTouched(){ ICR.userTouched = true; }' in _html
+   and 'function icrCancel(reason){' in _html
+   and 'var myGen = ++ICR.gen;' in _html
+   and 'if (aiDone || myGen !== ICR.gen) return;' in _html
+   and 'if (ctrl) init.signal = ctrl.signal;' in _html
+   and "refDlg.addEventListener('close'" in _html
+   and 'if (ICR.busy) icrCancel(' in _html
+   and 'markIcTouched();' in _html
+   and 'ICR.userTouched = false; ICR.suggestion = null;' in _html
+   and 'AI 已看完图，但你已手动调整，未覆盖你的选择' in _html,
+   '用户关弹窗手选后，二十秒后的 AI 结果又把他选的六维覆盖了')
+ok('用户手动接管后 AI 只展示建议不写回六维，并标明未覆盖',
+   'var touched = !!ICR.userTouched;' in _html
+   and 'var res = touched ? {changed:0, locked:0} : icrApplyMatches(matches);' in _html
+   and 'if (touched) ICR.suggestion = matches;' in _html
+   and 'showRecognition(matches, fromAI, false, !touched);' in _html
+   and '本次识别未覆盖，仅作参考' in _html)
+ok('画面主体候选补男性，看图提示词硬性先判性别，男性照片不再被识别成女性',
+   "['当代中国青年男性'" in _html
+   and "['素颜中国青年男性'" in _html
+   and '先判断人物性别：男性照片必须在候选里挑男性项' in _src_app
+   and '人物性别优先于画面氛围，不要把男性识别成女性。' in _src_app)
+# 2026-12-01 第二十四轮：性别硬纠错——光靠提示词求模型不描边，后端按 AI 自报 gender 硬校正 subject
+ok('性别硬纠错：AI 把男性挑成女性主体时，后端按 gender 强制换到语义最贴近的同性候选',
+   'def _ic_enforce_gender(matches, options, gender)' in _src_app
+   and 'def _ic_gender_of(raw)' in _src_app
+   and 'def _ic_cand_gender(text)' in _src_app
+   and 'matches, fixed = _ic_enforce_gender(matches, options, gender)' in _src_app
+   and '"gender": gender, "gender_fixed": fixed' in _src_app
+   and '必须额外输出一个 gender 字段' in _src_app
+   and "tag = ' [男]' if g == 'male'" in _src_app
+   and '性别已校正' in _html)
+# 真实函数级验证：男性图被误挑女性项，纠正后必须落到男性候选，且语义贴近
+_mopt = {'subject': [['中国古典仙女', 'a'], ['当代中国街头女孩', 'b'], ['清冷东方女剑客', 'c'],
+                     ['素颜中国青年女性', 'd'], ['当代中国青年男性', 'e'], ['素颜中国青年男性', 'f'],
+                     ['东方古典男性剑客', 'g']]}
+_gm, _gf = app._ic_enforce_gender({'subject': 3}, _mopt, 'male')
+ok('性别纠错函数：素颜中国青年女性→素颜中国青年男性（同性别且语义最近）',
+   _gm['subject'] == 5 and _gf and _gf['gender'] == 'male',
+   '男性参考图仍停在女性候选，性别没纠正')
+_gf2 = app._ic_enforce_gender({'subject': 3}, _mopt, 'none')
+ok('性别纠错不误伤：gender 为 none 或空时原样返回，不乱改主体',
+   _gf2[0]['subject'] == 3 and _gf2[1] is None
+   and app._ic_enforce_gender({'subject': 3}, _mopt, '')[0]['subject'] == 3)
+ok('性别识别：仙女/女孩/少女判女，男性/少年判男，旅人/抚琴者判中性',
+   app._ic_cand_gender('中国古典仙女') == 'female'
+   and app._ic_cand_gender('中式校服少年') == 'male'
+   and app._ic_cand_gender('宋代山居中的抚琴者') == 'neutral')
+ok('性别二次判定：前端裁人脸特写上传，后端串行先判性别再带入主拆解（并发会串扰）',
+   'gender_image: str = ' in _src_app
+   and 'ICR.genderImage = prev.genderImage' in _html
+   and "gender_image: ICR.genderImage || ''" in _html
+   and 'gc.width = Math.max(1, Math.round(iw * 0.60))' in _html
+   and 'gc.height = Math.max(1, Math.round(ih * 0.55))' in _html
+   and 'gender_hint = await _ic_detect_gender(body.gender_image, options)' in _src_app
+   and 'prompt = _ic_vision_prompt(options, current, gender_hint=gender_hint)' in _src_app
+   and 'gender = gender_hint or _ic_gender_of(str(raw))' in _src_app
+   and 'async def _ic_detect_gender(image_data_uri, options=None)' in _src_app
+   and 'prompt = _ic_vision_prompt(options or {}, {}, gender_hint=\'\')' in _src_app
+   and '已确认：图中人物是' in _src_app)
+# 2026-12-01 第二十五/二十七轮：号池页顶部「当前出图接口」状态牌——三态单行，不堆说明文字
+ok('状态牌单行三态（内置/本机外部/第三方）：类型+接口名+地址+切换段钮，无说明段落与重复按钮',
+   'id="poolSource"' in _html
+   and 'id="psKind"' in _html
+   and 'function poolSourceState(cfg)' in _html
+   and "return (m && m[1] === '38651') ? 'builtin' : 'external';" in _html
+   and "builtin: '内置号池', external: '本机外部号池', third: '第三方接口'" in _html
+   and 'function renderPoolSource(cfg)' in _html
+   and 'function loadPoolSource()' in _html
+   and "fetch('/api/config', {cache: 'no-store'})" in _html
+   and 'id="psLocal"' in _html
+   and 'id="psThird"' in _html
+   and 'function bindPoolSource()' in _html
+   and 'loadPoolSource();' in _html
+   and "'/api/pool/use-builtin'" in _html
+   and 'async function switchToBuiltin(btnEl)' in _html
+   and 'window.openSettings) window.openSettings(\'iface\')' in _html
+   and 'id="psTip"' not in _html.split('id="poolSource"')[1].split('pool-col')[0]
+   and 'id="psToBuiltin"' not in _html
+   and 'id="pUseBuiltin"' not in _html,
+   '状态牌堆说明文字和按钮，跟下方面板大量重复，越看越迷糊')
+ok('本机外部号池语义正确：独立号池不算内置，归属说明收进悬浮 title，回程入口只有「内置号池」段钮',
+   '本机独立号池：自行运行与管理，本工作台只调用' in _html
+   and "if (local) local.classList.toggle('on', st === 'builtin');" in _html
+   and "if (poolSourceState(lastCfgView) === 'builtin'){ toast('当前已经是内置号池（38651）'); return; }" in _html
+   and '"pool_base_url": "http://127.0.0.1:38651/v1"' in _src_pool
+   and '本机独立号池：本工作台只调用，不代管' in _src_pool_service,
+   '外部号池被标成内置号池，用户以为能管它的账号，实际管不了')
+ok('段钮按「内置 vs 非内置」二分点亮：本机外部号池亮右段（改名 本机外部/第三方接口），选中态不落空',
+   'id="psThird" data-src="third">本机外部/第三方接口</button>' in _html
+   and "if (third) third.classList.toggle('on', st !== 'builtin');" in _html
+   and '段钮按「内置 vs 非内置」二分' in _html
+   and "local.title = (st === 'builtin') ? '当前正在使用的号池' : '切换到当前号池';" in _html
+   and "third.title = (st !== 'builtin') ? '当前正在使用的号池' : '切换到当前号池';" in _html,
+   '外部号池态两段都不亮，用户看不出当前选中哪个')
+ok('流量归属写清楚：在线行/账号标题按态标注当前出图接口，顶部徽标非内置态标「自带号池（备用）」，密钥块虚线区隔',
+   "on ? (stBuiltin ? '内置号池在线' : '当前出图接口在线')" in _html
+   and "· 当前出图接口的" in _html
+   and "内置号池（38651）密钥 · 备用" in _html
+   and '#pbKeyWrap{display:flex;flex-direction:column;gap:9px;' in _html
+   and 'border:1px dashed var(--line-strong)' in _html
+   and 'const poolLabel = egBuiltin' in _client_src
+   and "'自带号池（备用）'" in _client_src
+   and 'egress' in _host_src,
+   '满屏都是号池数字但不写归属，用户分不清流量到底用的哪套')
+ok('内置态点「本机外部/第三方接口」：先自动停掉内置池（写 STOP 标记防守护拉起），再弹接口配置',
+   "if (st === 'builtin'){" in _html
+   and "fetch('/api/pool/service/stop', {method: 'POST'})" in _html
+   and '用户手动停会写 STOP 标记，守护不会再拉起' in _html
+   and 'if (st === \'third\'){ toast(\'当前已经是第三方接口\'); return; }' in _html,
+   '切走后内置池还在空跑，白占资源还让人以为流量还在走内置池')
+ok('API 配置引导小字收在状态牌框内第二行（不外飘、不占网格格），点击直达接口配置',
+   '<p class="ps-cfg-hint">' in _html.split('id="poolSource"')[1].split('pool-col')[0]
+   and '.ps-cfg-hint{margin:7px 2px 0;' in _html
+   and '具体API配置到' in _html
+   and 'id="psCfgLink"' in _html
+   and 'cfgLink.onclick = ()=> openIfaceSettings();' in _html,
+   '引导小字必须在 poolSource 框内，外飘会被当成独立块挤坏两列网格')
+ok('点「用这个号池出图」：写配置并同步档案后，作废接口配置缓存并直接弹出接口配置弹窗',
+   "if (window.invalidateIfaceCache) window.invalidateIfaceCache();" in _html.split("$('#pApply').onclick")[1].split('};')[0]
+   and "if (window.openSettings) window.openSettings('iface');" in _html.split("$('#pApply').onclick")[1].split('};')[0]
+   and "if (d.active_profile_id) PROF.active = d.active_profile_id;" in _html.split("$('#pApply').onclick")[1].split('};')[0],
+   '点了没弹窗也不作废缓存，用户看不出密钥已填好、已是当前使用中')
+ok('管理块按态显隐：接口地址/API Key/用这个号池出图/号池目录/掉线自动拉起只在内置号池态显示，外部/第三方态整块隐藏',
+   '<div id="pManage">' in _html
+   and "if (manage) manage.hidden = !/:38651(\\D|$)/.test(d.base_url || '');" in _html
+   and '管理块（自动拉起/接口地址/API Key/用这个号池出图/号池目录）只在内置号池态显示' in _html,
+   '外部号池态还摆着内置池的管理件，跟状态牌重复、看着迷糊')
+# 2026-12-01 第二十九轮：内置号池密钥入口（用户指出误区：内置池启用必须先有用户 Key，不能随态藏掉）
+ok('内置号池密钥块常驻号池页：固定读 38651 自带池，接口地址与 Key 一并显示，与当前出图接口无关',
+   '<div id="pbKeyWrap">' in _html
+   and 'id="pbBase"' in _html
+   and 'data-copy="pbBase"' in _html
+   and 'id="pbKeyNew"' in _html
+   and 'data-copy="pbKey"' in _html
+   and '/api/pool/builtin-key' in _html
+   and '/api/pool/builtin-key' in _src_app
+   and '"base_url": "http://127.0.0.1:38651/v1"' in _src_app
+   and '内置号池密钥' in _html,
+   '内置号池启用需要地址加用户 Key，入口不能随当前出图接口被藏掉')
+ok('内置密钥块内置池态自动隐藏（管理块已显示同一把 Key），且密钥数据与 panel（跟随当前接口）分离',
+   "wrap.hidden = poolSourceState(lastCfgView) === 'builtin';" in _html
+   and "fetch('/api/pool/builtin-key'" in _html
+   and '与 /api/pool/panel（跟随当前出图接口）彻底分开' in _html,
+   '内置池态下两处显示同一把 Key 会造成重复，用户看着迷糊')
+ok('use-builtin 不再拿 admin key 顶替用户 Key：内置池没 Key 时启动后补签真正可出图的用户 Key',
+   'admin key 只管 /api 管理接口，拿去打' in _src_app
+   and 'kres = await pool_admin.ensure_key(cfg=bcfg)' in _src_app
+   and 'ensure_key(force_new=bool(body.get("new")),' in _src_app,
+   'admin key 打 /v1 出图必 401，切回内置池等于没启用')
+ok('状态牌切回内置池后同步接口配置弹窗：active 标记跟着换 + 作废首次缓存，弹窗不再停留旧接口',
+   'if (window.invalidateIfaceCache) window.invalidateIfaceCache();' in _html
+   and 'if (d.config.active_profile_id) PROF.active = d.config.active_profile_id;' in _html
+   and 'window.invalidateIfaceCache = function(){ ifaceLoaded = false; };' in _html,
+   '切回内置池后设置弹窗的「当前使用中」还挂在切之前的接口上，两边对不上')
+ok('use-builtin 同步改显示名：切到内置池后 provider_name 不再残留外部池旧名（如 ChatGPT2API号池）',
+   'cfg["provider_name"] = "内置号池"' in _src_app
+   and '容易和本机外部号池混为一谈' in _src_app
+   and '("本机外部号池" if port == "38650" else "内置号池")' in _src_app,
+   '切到内置池后界面上还叫 ChatGPT2API号池，和本机外部号池混为一谈')
+ok('pApplyHint 空引用已修：号池页没有这个元素时切换不再静默报错',
+   "const hint = $('#pApplyHint'); /* hint 元素可缺省：状态牌接管了提示 */" in _html
+   and "if (hint) hint.textContent = '保存中…';" in _html
+   and "if (hint) hint.textContent = '已切到这个号池';" in _html)
+# 2026-12-01 第二十轮：底部「提示词匹配」按钮，手动触发 + 不关弹窗 + 转圈呼吸反馈
+ok('参考图弹窗底部有「提示词匹配」按钮：无图禁用、匹配中转圈呼吸、跑完自动收起且可重新匹配',
+   'id="icrMatch"' in _html
+   and 'class="btn primary mini icr-match-btn"' in _html
+   and 'if (el(\'icrMatch\')) el(\'icrMatch\').onclick = icrMatch;' in _html
+   and 'function icrSyncMatchBtn()' in _html
+   and 'b.disabled = ICR.busy || !ICR.image;' in _html
+   and "b.textContent = ICR.busy ? '匹配中…' : (ICR.matched ? '重新匹配' : '提示词匹配');" in _html
+   and '.icr-match-btn.busy::before' in _html
+   and '.icr-match-btn.busy:disabled{opacity:1;cursor:progress}' in _html
+   and 'animation:icrSpin .75s linear infinite' in _html
+   and 'animation:icrPulse 1.3s ease-in-out infinite' in _html
+   and 'ICR.matched = true; icrSyncMatchBtn();' in _html
+   and 'if (!touched){' in _html
+   and "if (dlg && dlg.open) dlg.close();" in _html
+   and '用户中途手动接管过则留着，让人继续选六维。再点开时所有状态都在 ICR 里，效果原样保留' in _html,
+   '按钮只是摆设，或者点了把弹窗关掉，用户看不到后台在匹配')
+ok('换一张参考图 = 上一张识别结果作废，按钮回到初始态；再次点开弹窗保留上次的匹配效果',
+   'if (oldRecog){ oldRecog.hidden = true; oldRecog.innerHTML = \'\'; }' in _html
+   and 'ICR.userTouched = false; ICR.suggestion = null; ICR.matched = false;' in _html
+   and 'function openICRef()' in _html
+   and 'if (!dlg.open) dlg.showModal();' in _html,
+   '换了图还挂着旧识别结果，或者再点开弹窗匹配效果没了')
+ok('点匹配视为授权覆盖手选，上传图本身不再偷偷启动后台拆解',
+   'ICR.userTouched = false; ICR.suggestion = null;\n    icrSyncMatchBtn();' in _html
+   and 'icrDecompose(ICR.thumb || ICR.image);' in _html
+   and 'icrDecompose(dataUrl);' not in _html,
+   '传完图后台自己算，算完又盖掉用户手选')
+ok('后端 /api/ic/match：收文字特征不收图片、号池 AI 挑编号、脏输出回退、scope 两态，限时防拖死',
+   '@app.post("/api/ic/match")' in _src_app
+   and 'class IcRefMatchBody(BaseModel)' in _src_app
+   and '_IC_REF_MAP = {' in _src_app
+   and 'def _ic_match_prompt(' in _src_app
+   and 'def _ic_parse_matches(' in _src_app
+   and 'pool_mod.chat_once(prompt, max_tokens=240, temperature=0.2, timeout=12)' in _src_app
+   and 'asyncio.wait_for(' in _src_app
+   and 'scope = body.scope if body.scope in ("split", "all") else "all"' in _src_app,
+   '后端收图片像素会拖垮号池且违背截图承诺；AI 回文带 ``` 或多余文字时不能让整条匹配崩掉')
 ok('新建分组框填了名字直接点「存起来」也要建组，不能只认回车',
    'function doSaveInto(gid)' in _html
    and 'if (!nm) return doSaveInto(el(\'psGroup\').value);' in _html
@@ -3302,12 +3789,42 @@ ok('号池分组整页只显示本地号池内容',
    and '#configDlg.pool-only #tabPool{flex:1 1 auto;height:auto}' in _html)
 ok('接口配置表单常驻设置弹窗，首次打开才查询',
    'let ifaceLoaded = false;' in _html
-   and "tab === 'iface' && !ifaceLoaded && window.loadConfigPage" in _html
+   and "if (!ifaceLoaded){\n        ifaceLoaded = true;   // 接口配置只在首次打开时读一次，之后看缓存，点「刷新」才重查\n        window.loadConfigPage();\n      } else if (window.pFocusActive){" in _html
    and '接口配置只在首次打开时读一次，之后看缓存，点「刷新」才重查' in _html
    and "if (window.loadPoolPanel) loadPoolPanel(true);   // 号池整页只需要号池状态，接口配置留给设置弹窗按需加载" in _html
    and '<dialog id="upDlg">' not in _html
    and '#settingsDlg .up-step' in _html
    and '#settingsDlg .up-ver-row' in _html)
+ok('打开接口配置默认定位到当前使用中的档案：缓存打开也重置选中并滚动到位，编辑中不打断',
+   'window.pFocusActive = function(){' in _html
+   and 'if (PROF.mode === \'create\' || PROF.dirty) return;' in _html
+   and 'on.scrollIntoView({block:\'nearest\'})' in _html
+   and '上次随手点过的项不该在重开时继续顶着选中位误导' in _html,
+   '重开弹窗还停在上次随手点的档案上，用户找不到当前用的是哪个')
+ok('每次加载档案列表都落回当前使用中：首次/刷新/作废缓存后的回程路径全覆盖，编辑中不打断',
+   "if (PROF.mode !== 'create' && !PROF.dirty && PROF.active && pFind(PROF.active)){" in _html
+   and 'PROF.sel = PROF.active; PROF.mode = \'view\';' in _html
+   and '上次随手点过的项不该在重新加载后继续顶着选中位误导' in _html,
+   '作废缓存后的首次加载路径不重置选中，「用这个号池出图」弹窗还停在上次的旧档案上')
+ok('单条出图点击即反馈：按钮立刻变「出图中…」并禁用，状态栏同步，任何退出路径都复位',
+   'let oneRunning = -1;' in _html
+   and 'function setOneGenBtn(i, running){' in _html
+   and "(oneRunning === i ? ' disabled' : '')" in _html
+   and "oneRunning === i ? '出图中…' : '出图'" in _html
+   and 'statusEl.textContent = \'第 \' + (i + 1) + \' 张准备出图…\';' in _html
+   and 'oneRunning = -1;\n    setOneGenBtn(i, false);' in _html,
+   '点单条出图没反馈，用户以为没点上，反复点导致重复出图')
+ok('号池页在线状态行在右列账号上方（与账号额度是同一套数据），不再压在左列管理块顶上',
+   '<div class="pool-col pool-right">\n        <!-- 在线状态 + 账号额度是一套数据' in _html
+   and 'id="pReload"' in _html
+   and _html.index('id="pReload"') < _html.index('id="pAccList"')
+   and _html.index('id="pReload"') > _html.index('pool-col pool-right'),
+   '在线行与账号列表分在两列，数字对不上还挤占管理区')
+ok('第三方接口态左列号池管理整块置灰：密钥/出口代理/导入账号对第三方无意义',
+   '.pool-col.pool-left.disabled{opacity:.42;pointer-events:none;filter:grayscale(.5)}' in _html
+   and "leftCol.classList.toggle('disabled', st === 'third')" in _html
+   and "window.poolSourceState(lastCfgView) === 'third'" in _html,
+   '第三方态还摆着可点的导入账号/代理表单，点了也没用还让人误操作')
 
 # 接口配置的 API Key：粘进去只剩一串圆点，用户没法确认粘的是哪把钥匙（2026-11-28 反馈）。
 # 现在框下提示写头 6 尾 4 加位数，右边给「显示 / 隐藏」；默认仍是 password，不外露。

@@ -801,6 +801,144 @@ INK_DATA = r"""{
  ]
 }"""
 
+# 彩铅折纸绘本：哑光彩纸裁折塑形，主折面+折脊+搭接投影。
+# 两档色调对应悠悠漫的「折纸艺术」（全彩本色，冷白肤）与「折纸立体」（薄挺纸片建纵深，浅桃粉肤）。
+ORIGAMI_DATA = r"""{
+ "prompt_en": "Paper craft illustration, vertical 2:3, characters clothing props and environment sculpted from matte colored paper, big main fold planes with clear fold ridges, turned edges and overlapping paper layers leaving narrow cast shadows at the joints, [PALETTE] palette, soft directional daylight keeping neutral local colors, clean comic facial features drawn with fine lines and simple color planes on the paper surface. Subject: [SUBJ], with [D1], [D2], [D3]. Paper fibers visible, hand-crafted feel. No photograph, no glossy 3D render, no painterly blur, no typography on the image.",
+ "prompt_zh": "折纸纸艺插画，竖版 2:3，人物、衣物、道具和环境都用哑光彩纸裁折塑形，大块主折面配清楚折脊，翻边与搭接处留窄窄的遮挡投影，[PALETTE_ZH]配色，柔和有方向的光、物件保持本色，五官用细线和简洁色面画在纸面上；画的是[SUBJ_ZH]：[D1_ZH]，[D2_ZH]，[D3_ZH]；纸纤维可见，手工质感；不要照片、不要亮面 3D 渲染、不要油画糊、不要画面文字。",
+ "flavors": [
+  {
+   "id": "hospital-corridor",
+   "zh": "医院走廊",
+   "en": "Hospital Corridor",
+   "title": "HOSPITAL",
+   "colors": [
+    {"en": "Mint Blue", "zh": "薄荷蓝"},
+    {"en": "Cream White", "zh": "奶油白"}
+   ],
+   "d1": "a young woman in a hospital gown walking down the corridor",
+   "d2": "an IV stand rolling along beside her",
+   "d3": "morning light falling through the corridor windows",
+   "d1_zh": "穿病号服沿走廊走的年轻女人",
+   "d2_zh": "身侧一路跟着的输液架",
+   "d3_zh": "落进走廊的晨光"
+  },
+  {
+   "id": "office-showdown",
+   "zh": "办公室摊牌",
+   "en": "Office Showdown",
+   "title": "OFFICE",
+   "colors": [
+    {"en": "Ink Blue", "zh": "藏蓝"},
+    {"en": "Warm Grey", "zh": "暖灰"},
+    {"en": "Paper White", "zh": "纸白"}
+   ],
+   "d1": "a man in a suit standing behind a desk",
+   "d2": "a resignation letter lying open on the desk",
+   "d3": "window light cut into strips by the blinds",
+   "d1_zh": "西装男人站在办公桌后",
+   "d2_zh": "桌上摊开的一封辞职信",
+   "d3_zh": "被百叶窗切成一条条的窗光"
+  },
+  {
+   "id": "rainy-station",
+   "zh": "雨后车站",
+   "en": "Station After Rain",
+   "title": "STATION",
+   "colors": [
+    {"en": "Slate Blue", "zh": "青灰蓝"},
+    {"en": "Amber", "zh": "琥珀黄"}
+   ],
+   "d1": "a woman in a trench coat folding her umbrella",
+   "d2": "the wet platform reflecting the station lights",
+   "d3": "a distant train pulling in",
+   "d1_zh": "穿风衣正在收伞的女人",
+   "d2_zh": "倒映着站灯的湿漉漉站台",
+   "d3_zh": "远处正在进站的列车"
+  },
+  {
+   "id": "midnight-kitchen",
+   "zh": "深夜厨房",
+   "en": "Midnight Kitchen",
+   "title": "MIDNIGHT",
+   "colors": [
+    {"en": "Cream White", "zh": "奶油白"},
+    {"en": "Warm Yellow", "zh": "暖黄"}
+   ],
+   "d1": "a woman in an apron standing by the stove",
+   "d2": "one pot of noodles steaming",
+   "d3": "only the range hood light left on",
+   "d1_zh": "系着围裙站在灶台前的女人",
+   "d2_zh": "冒着热气的一锅面",
+   "d3_zh": "只亮着的一盏抽油烟机灯"
+  },
+  {
+   "id": "classroom-dusk",
+   "zh": "黄昏教室",
+   "en": "Classroom at Dusk",
+   "title": "CLASSROOM",
+   "colors": [
+    {"en": "Sunset Orange", "zh": "夕阳橙"},
+    {"en": "Dust Blue", "zh": "灰蓝"}
+   ],
+   "d1": "the one student left behind cleaning the blackboard",
+   "d2": "long shadows stretching across the desks",
+   "d3": "chalk dust floating in the slanted light",
+   "d1_zh": "留下擦黑板的一个学生",
+   "d2_zh": "拉长在课桌上的影子",
+   "d3_zh": "斜光里浮着的粉笔灰"
+  },
+  {
+   "id": "rooftop-wind",
+   "zh": "天台的风",
+   "en": "Rooftop Wind",
+   "title": "ROOFTOP",
+   "colors": [
+    {"en": "Sky Blue", "zh": "天蓝"},
+    {"en": "Uniform Grey", "zh": "制服灰"}
+   ],
+   "d1": "a schoolgirl pressing down her skirt in the wind",
+   "d2": "loose papers fluttering out of her bag",
+   "d3": "city rooftops stretching out below",
+   "d1_zh": "在天台上按住裙摆的女高中生",
+   "d2_zh": "从书包里翻飞出来的试卷",
+   "d3_zh": "脚下铺开的城市屋顶"
+  },
+  {
+   "id": "convenience-night",
+   "zh": "便利店夜灯",
+   "en": "Night at the Corner Store",
+   "title": "CORNER",
+   "colors": [
+    {"en": "Cold White", "zh": "冷白"},
+    {"en": "Store Green", "zh": "店招绿"}
+   ],
+   "d1": "a clerk restocking the shelves",
+   "d2": "steam rising from the hot food counter",
+   "d3": "cold white glow against the dark street outside",
+   "d1_zh": "正在补货的店员",
+   "d2_zh": "热食柜冒上来的白汽",
+   "d3_zh": "顶住门外黑夜的冷白光"
+  },
+  {
+   "id": "umbrella-street",
+   "zh": "伞下同行",
+   "en": "Under One Umbrella",
+   "title": "UMBRELLA",
+   "colors": [
+    {"en": "Umbrella Red", "zh": "伞红"},
+    {"en": "Ink Grey", "zh": "墨灰"}
+   ],
+   "d1": "two people sharing one red umbrella",
+   "d2": "puddles mirroring the shop signs",
+   "d3": "rain streaks lit by the streetlamp",
+   "d1_zh": "共撑一把红伞的两个人",
+   "d2_zh": "倒映着招牌的水洼",
+   "d3_zh": "路灯里拉出来的雨丝"
+  }
+ ]
+}"""
+
 # 系列表：每个系列自带预设数据 + 自己的构图/色调/人物选项。
 # 新系列按同一份 key 结构写就行，前端下拉会自动多一项。
 _SERIES_META = [
@@ -809,6 +947,8 @@ _SERIES_META = [
         "name": "日系波普美食少女",
         "sub": "Niji 系",
         "label": "日系波普美食少女 · Niji 系",
+        "wx_tags": ["#美食插画", "#波普风", "#二次元"],
+        "wx_feature": "粗黑描边、平涂撞色和超大泡泡字是这套图的招牌，食物被拟人成少女，主题一眼就能认出来，做美食探店和好物种草，首图不用再补说明。",
         "data": PRESETS_DATA,
         "max_colors": 3,
         "fields": [
@@ -837,6 +977,8 @@ _SERIES_META = [
         "name": "复古旅行海报",
         "sub": "丝网印刷",
         "label": "复古旅行海报 · 丝网印刷",
+        "wx_tags": ["#旅行海报", "#复古设计", "#丝网印刷"],
+        "wx_feature": "1950 年代丝网石版的味道全在平涂色块、套色错位和纸纹里，地标被简化成几何形状，顶部大标题压底部地名条，城市选题拿来就能当封面。",
         "data": TRAVEL_DATA,
         "max_colors": 3,
         "fields": [
@@ -878,6 +1020,8 @@ _SERIES_META = [
         "name": "等距微缩场景",
         "sub": "Miniature",
         "label": "等距微缩场景 · Miniature",
+        "wx_tags": ["#微缩场景", "#等距视角", "#手作感"],
+        "wx_feature": "45 度俯视、方形切面底座和移轴浅景深，把一条街、一间店缩成手边的玩具模型，生活流和职场故事放进去，细节越看越多。",
         "data": ISO_DATA,
         "max_colors": 3,
         "fields": [
@@ -919,6 +1063,8 @@ _SERIES_META = [
         "name": "新中式水墨",
         "sub": "Ink",
         "label": "新中式水墨 · Ink",
+        "wx_tags": ["#水墨画", "#新中式", "#国风插画"],
+        "wx_feature": "宣纸质感、墨分浓淡、枯笔飞白，七成留白配一角朱印，画面越简越有分量，节气和文化选题用它，不用再靠堆元素撑场面。",
         "data": INK_DATA,
         "max_colors": 3,
         "fields": [
@@ -951,6 +1097,49 @@ _SERIES_META = [
             "dense": {
                 "en": "Dense dark ink with dry-brush edges, strong bone structure, higher contrast.",
                 "zh": "浓墨压阵，枯笔见骨，对比更硬。",
+            },
+        },
+        "genders": [],
+    },
+    {
+        "id": "origami-paper",
+        "name": "彩铅折纸绘本",
+        "sub": "Paper Craft",
+        "label": "彩铅折纸绘本 · Paper Craft",
+        "wx_tags": ["#折纸绘本", "#纸艺", "#彩铅插画"],
+        "wx_feature": "彩铅叠色配折纸切面，人物和场景都留着手工的毛边，叙事感比平涂插画强，流程说明和职场故事画成一组，连贯又不容易撞图。",
+        "data": ORIGAMI_DATA,
+        "max_colors": 3,
+        "fields": [
+            {"label": "场景英文名", "ph": "Hospital Corridor"},
+            {"label": "画名（不出字）", "ph": "HOSPITAL"},
+            {"label": "主色 2–3 个", "ph": "Mint Blue,Cream"},
+            {"label": "主体 / 人物", "ph": "a nurse walking the hall"},
+            {"label": "动作与道具", "ph": "holding a patient chart"},
+            {"label": "空间与氛围", "ph": "morning light in the corridor"},
+        ],
+        "shots": [
+            {"id": "full", "name": "中景叙事", "hint": "默认，人物和环境都进画"},
+            {"id": "close", "name": "特写近景", "hint": "脸和手占满画面，背景折面简化"},
+        ],
+        "shot_suffix": {
+            "close": {
+                "en": "Tight medium close-up: the face and hands fill the frame, the paper turns on cheeks nose and fingers clearly readable, background folds simplified.",
+                "zh": "特写近景：脸和手占满画面，脸颊、鼻侧和手指的纸面转折清楚可辨，背景折面简化。",
+            },
+        },
+        "tones": [
+            {"id": "art", "name": "折纸艺术", "hint": "全彩纸雕，冷白肤带血色"},
+            {"id": "deep", "name": "折纸立体", "hint": "薄纸片建纵深，浅桃粉肤"},
+        ],
+        "tone_suffix": {
+            "art": {
+                "en": "Full-color paper sculpture mode: every object keeps its natural local color, shadows deepen along the local hue yet stay colored, main fold planes hold stable color; faces keep readable paper turns, natural cool-fair skin with restrained pink flush, face neck and hands consistent.",
+                "zh": "全彩纸雕：物件按本色设色，暗部沿本色加深仍有颜色，主折面色彩稳定；脸部纸面转折可辨，自然冷白肤色带克制的血色，脸颈手一致。",
+            },
+            "deep": {
+                "en": "Three-dimensional paper diorama mode: thin stiff paper holds sharp folded edges, visible faces meet in perspective, depth built by scale, overlap, spacing and supporting shadows; natural light peachy-pink skin, warm neutral with a soft pink life.",
+                "zh": "立体纸景：薄而挺的纸片折后保持形状，可见面依透视相接，靠尺度、遮挡、间距和承托阴影建纵深；自然浅桃粉肤色，中性偏暖带柔和血色。",
             },
         },
         "genders": [],
@@ -1035,6 +1224,8 @@ def catalog() -> dict:
             "name": s["name"],
             "sub": s.get("sub", ""),
             "label": s.get("label") or s["name"],
+            "wx_feature": s.get("wx_feature", ""),
+            "wx_tags": s.get("wx_tags") or [],
             "ratio": RATIO,
             "size": SIZE,
             "max_colors": s.get("max_colors", MAX_COLORS),

@@ -355,12 +355,15 @@ async def _list_keys(tgt: dict, client=None) -> list[dict]:
     return out
 
 
-async def ensure_key(force_new: bool = False, name: str = "生图工作台") -> dict:
+async def ensure_key(force_new: bool = False, name: str = "生图工作台",
+                     cfg: dict | None = None) -> dict:
     """保证号池里有一把可用的用户 Key，返回明文供面板展示 / 复制。
 
     force_new=True 时另起一把新的（老 Key 不删，避免正在跑的脚本突然断掉）。
+    cfg 缺省对当前出图接口签 Key；传入构造好的 cfg 可固定对某个本机号池
+    （比如内置池 38651）操作——内置池密钥入口不随当前出图接口走。
     """
-    tgt = target()
+    tgt = target(cfg)
     if not tgt["local"]:
         return {"ok": False, "message": "当前接口不是本机号池"}
     keys = await _list_keys(tgt)

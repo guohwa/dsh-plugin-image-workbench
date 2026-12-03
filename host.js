@@ -903,6 +903,16 @@ export function apply(ctx, config = {}) {
           if (r.status === 200) pool = r.data;
         } catch { /* 后端正在启动，下次刷新就有了 */ }
       }
+      // 当前出图接口一并上报：pool 永远是自带池（38651）的状态，顶部徽标
+      // 要按出图接口分流文案，否则用户走 38650/第三方时看到「内置号池 42/45」
+      // 会以为那就是自己正在用的流量。
+      let egress = null;
+      if (running) {
+        try {
+          const c = await localGetJson(state.port, '/api/config');
+          if (c.status === 200) egress = { base_url: c.data.base_url, provider_name: c.data.provider_name };
+        } catch { /* 同上，下次刷新再取 */ }
+      }
       return Response.json({
         ok: true,
         name: '生图工作台（图文 / 摄影）',
@@ -910,6 +920,7 @@ export function apply(ctx, config = {}) {
         port: state.port,
         running,
         pool,
+        egress,
         poolPort,
         serverDir: state.serverDir,
         python: state.python,

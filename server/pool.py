@@ -510,6 +510,61 @@ async def chat_once(prompt: str, *, max_tokens: int = 600, temperature: float = 
     raise RuntimeError(f"AI 挑选元素失败（重试 {CHAT_RETRY_MAX} 次仍失败：{last_err or '未知错误'}）")
 
 
+async def chat_vision(prompt: str, image_b64: str, *, mime: str = "image/png",
+                      max_tokens: int = 240, temperature: float = 0.2,
+                      timeout: float | None = None) -> str:
+    """多模态单轮调用：把一张图（base64）连同文字提示一起发给号池 chat 接口。
+
+    号池的 /v1/chat/completions 实测支持 image_url（data URI），返回的 usage 里带 image_tokens。
+    用于「让模型看图拆解视觉要素」这类任务。重试/换号/清洗逻辑与 chat_once 一致。
+    """
+    p = provider_cfg()
+    key = p["api_key"]
+    if not key:
+        raise RuntimeError("未配置接口 API Key，无法看图拆解（请在「接口与号池」面板填写）")
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+    payload = {
+        "model": p["model_text"],
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {
+                "url": "data:%s;base64,%s" % (mime, image_b64)}},
+        ]}],
+        "stream": False,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "user": f"wb-vision-{int(time.time() * 1000)}",
+    }
+    last_err = ""
+    for attempt in range(CHAT_RETRY_MAX):
+        try:
+            async with httpx.AsyncClient(trust_env=False, timeout=timeout or TEXT_TIMEOUT) as c:
+                r = await c.post(api_url(p, "chat/completions"), json=payload, headers=headers)
+            if r.status_code == 200:
+                data = _json_of(r)
+                try:
+                    text = str(data["choices"][0]["message"]["content"] or "").strip()
+                except Exception:
+                    text = str(data.get("text") or "").strip()
+                text = _sanitize_text(text)
+                if not text:
+                    raise RuntimeError("AI 看图拆解返回为空")
+                return text
+            if r.status_code in (429, 500, 502, 503, 504):
+                last_err = f"HTTP {r.status_code}"
+                if attempt < CHAT_RETRY_MAX - 1:
+                    await asyncio.sleep(CHAT_RETRY_BACKOFF[min(attempt, len(CHAT_RETRY_BACKOFF) - 1)])
+                    continue
+            raise_for_response(r)
+        except httpx.TimeoutException as e:
+            last_err = f"超时：{e}"
+            if attempt < CHAT_RETRY_MAX - 1:
+                await asyncio.sleep(CHAT_RETRY_BACKOFF[min(attempt, len(CHAT_RETRY_BACKOFF) - 1)])
+                continue
+            raise RuntimeError(f"AI 看图拆解失败（重试 {CHAT_RETRY_MAX} 次仍超时）") from e
+    raise RuntimeError(f"AI 看图拆解失败（重试 {CHAT_RETRY_MAX} 次仍失败：{last_err or '未知错误'}）")
+
+
 def _json_of(r: httpx.Response) -> dict:
     try:
         j = r.json()

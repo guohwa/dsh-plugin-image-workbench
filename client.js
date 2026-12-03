@@ -186,11 +186,15 @@ window.__ModuleLoader__.load({
             : '守护已开' + (guard.restarts ? ' · 已自动拉起 ' + guard.restarts + ' 次' : '')
               + (guard.consecutiveFailures ? ' · 拉起失败 ' + guard.consecutiveFailures + ' 次' : '');
       const guardClass = !status ? '' : !guard ? 'warn' : guard.enabled && !guard.consecutiveFailures ? 'on' : 'off';
-      // 号池是工作台自带的第二个进程，状态由后端上报；不再有独立号池插件
+      // 号池是工作台自带的第二个进程，状态由后端上报；不再有独立号池插件。
+      // 徽标数字永远是自带池（38651）的；当前出图不是它时必须标明"备用"，
+      // 不然用户走 38650 / 第三方时会把这行当成自己正在用的流量。
       const bp = status?.pool;
-      const poolText = !status ? '' : !bp ? '内置号池读取中 · 自动重试'
-        : bp.online ? `内置号池 ${bp.active}/${bp.total} · 剩 ${bp.quota} 次`
-          : '内置号池未就绪 · 自动重试';
+      const egBuiltin = !status?.egress || /:38651(\D|$)/.test(status.egress.base_url || '');
+      const poolLabel = egBuiltin ? '内置号池' : '自带号池（备用）';
+      const poolText = !status ? '' : !bp ? `${poolLabel}读取中 · 自动重试`
+        : bp.online ? `${poolLabel} ${bp.active}/${bp.total} · 剩 ${bp.quota} 次`
+          : `${poolLabel}未就绪 · 自动重试`;
       const poolClass = !bp ? 'warn' : bp.online ? 'on' : 'off';
 
       return h('div', { className: 'iw-root' },

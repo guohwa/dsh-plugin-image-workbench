@@ -9,7 +9,7 @@
   数据目录并用自带 uv 建独立虚拟环境，**不需要另装任何第三方号池插件**；
 * 不依赖 DSH：浏览器直接打开 8092 也能用，DSH 插件只负责把页面嵌进侧栏。
 
-安全边界：只管本机号池。第三方接口、以及 38650 写作台号池都不代管，
+安全边界：只管本机号池。第三方接口、以及内置号池以外的本机独立号池（如 38650）都不代管，
 避免「停止」按钮把别人的号池关掉。
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ import pool as pool_mod
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 DEFAULT_PORT = 38651
-# 38650 是写作台号池，本工作台只读不碰
+# 38650 是本机独立号池（非本工作台拉起），只调用不代管
 FOREIGN_PORTS = {38650}
 STOP_FLAG = ".workbench-pool-stop"
 STATE_FILE = ".workbench-pool-state.json"
@@ -468,7 +468,7 @@ def status(cfg: dict | None = None) -> dict:
     if not v["local"]:
         msg = "当前接口不是本机号池，工作台不代管第三方接口"
     elif not v["manageable"]:
-        msg = "38650 是写作台号池，本工作台只读，不代管它的进程"
+        msg = "本机独立号池：本工作台只调用，不代管"
     vend = vendor_dir()
     return {
         "local": v["local"], "manageable": v["manageable"],
@@ -917,7 +917,7 @@ def start(force: bool = False) -> dict:
             _record("start", False, msg)
             return {"ok": False, "message": msg}
         if not v["manageable"]:
-            msg = "38650 是写作台号池，本工作台只读，不代管它的进程"
+            msg = "本机独立号池：本工作台只调用，不代管"
             _record("start", False, msg)
             return {"ok": False, "message": msg}
         home, port = v["home"], v["port"]
