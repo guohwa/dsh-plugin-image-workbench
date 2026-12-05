@@ -2552,6 +2552,12 @@ ok('单图出图显式清掉多图的 group / num_items，历史标题不取 gro
    and 'if str(task_id or "").startswith("q"):' in _hist_src
    and '_task_title(tid, g, r.get("title"), r.get("topic"))' in _hist_src
    and '_task_title(task_id, first.get("group"), first.get("title"), first.get("topic"))' in _hist_src)
+# 2026-12-04 反馈：提示词页出的图推公众号草稿只有图没有提示词。
+# 根因是 history.record() 的落盘白名单漏了 source / prompt_zh，job 里写好了却被丢掉，
+# 推送端读历史 source 为空退回老逻辑。这里锁死白名单，以后加字段不能只加 job 那头。
+ok('历史落盘保留 source 与 prompt_zh，提示词推送不走丢',
+   '"source": job.get("source") or ""' in _hist_src
+   and '"prompt_zh": job.get("prompt_zh") or ""' in _hist_src)
 # 2026-11-27 反馈：整张卡都能点开选择器；「更换」按钮去掉；X 放大且不占文字宽度
 ok('四张选择卡整块可点，更换按钮已去掉，X 放大且浮在右上角',
    'id="chgLayout"' not in _html and 'id="chgStyle"' not in _html

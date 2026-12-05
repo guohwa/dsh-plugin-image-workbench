@@ -169,6 +169,11 @@ class History:
             # 这一批里的提交序号，0 起。并行出图完成顺序是乱的，靠它还原清单顺序
             "seq": job.get("seq"),
             "group": job.get("group") or "",
+            # 提示词页出的图：source=prompt + 完整中文骨架。公众号草稿正文靠这两个
+            # 字段判断要不要贴提示词；1.1.139 漏写进白名单，导致落盘后字段丢失、
+            # 推送退回老逻辑（只有图没有提示词）。以后加字段记得同步这里。
+            "source": job.get("source") or "",
+            "prompt_zh": job.get("prompt_zh") or "",
             "account": job.get("account") or "",
             "env_id": job.get("env_id"),
             "style_id": job.get("style_id"),
